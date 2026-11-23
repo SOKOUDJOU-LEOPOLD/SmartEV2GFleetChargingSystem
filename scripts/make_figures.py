@@ -253,10 +253,12 @@ def main() -> None:
             curves.append(v.assign(agent=agent, run=run_root(run).name))
     plot_learning(pd.concat(curves, ignore_index=True), agents, out / "learning.png")
 
-    worlds = sorted(
-        {float(m.group(1)) for f in eval_dir(first).glob("test_p*_trajectories.csv.gz")
-         if (m := re.search(r"test_p([\d.]+)_traj", f.name))}
-    )  # fmt: skip
+    def traj_worlds(run: Path) -> set[float]:
+        return {float(m.group(1)) for f in eval_dir(run).glob("test_p*_trajectories.csv.gz")
+                if (m := re.search(r"test_p([\d.]+)_traj", f.name))}  # fmt: skip
+
+    # hedging figures only for test worlds where EVERY run saved its trajectories
+    worlds = sorted(set.intersection(*(traj_worlds(r) for rs in groups.values() for r in rs)))
     for world in worlds:
         prof = pd.concat(
             [profile(load_trajectories(runs, world)).assign(agent=a) for a, runs in groups.items()]
