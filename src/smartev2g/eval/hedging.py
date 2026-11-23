@@ -35,11 +35,13 @@ def load_world_trajectories(run_dirs: list[Path], folder: str, tag: str) -> pd.D
     "eval_acn", tag "test_acn1" for real ACN departures (Phase 6)."""
     frames = []
     for run in run_dirs:
-        path = Path(run) / folder / f"{tag}_trajectories.csv.gz"
+        # A run folder, or directly one of its eval folders (e.g. eval_safety-d0.5).
+        sub = Path(run) if Path(run).name.startswith("eval") else Path(run) / folder
+        path = sub / f"{tag}_trajectories.csv.gz"
         if not path.exists():
             raise FileNotFoundError(f"{path} (run evaluate_model.py --trajectories first)")
         df = pd.read_csv(path)
-        df.insert(0, "run", Path(run).name)
+        df.insert(0, "run", sub.parent.name)  # the run, not the eval folder
         frames.append(df)
     return pd.concat(frames, ignore_index=True)
 

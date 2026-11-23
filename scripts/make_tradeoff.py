@@ -46,9 +46,9 @@ def per_seed(runs: list[Path], test_p: float) -> pd.DataFrame:
     """Money per day and % of early leavers below 70 %, one row per run (= seed)."""
     rows = []
     for run in runs:
-        summary = pd.read_csv(run / "eval" / "test_summary.csv")
+        summary = pd.read_csv(mf.eval_dir(run) / "test_summary.csv")
         money = summary.loc[summary["test_p_early"] == test_p, "total_profits"]
-        evs = pd.read_csv(run / "eval" / f"test_p{test_p:g}_evs.csv")
+        evs = pd.read_csv(mf.eval_dir(run) / f"test_p{test_p:g}_evs.csv")
         rows.append({"seed": mf.seed_of(run), "money": float(money.iloc[0]),
                      "below70": mf.car_stats(evs)["pct_early_below_70"]})  # fmt: skip
     return pd.DataFrame(rows)
@@ -121,11 +121,12 @@ def main() -> None:
             if not runs:
                 raise SystemExit(f"--agent {item!r}: nothing matches at λ {lam:g}")
             first = first or runs[0]
-            used[f"{label} λ{lam:g}"] = [r.name for r in runs]
+            used[f"{label} λ{lam:g}"] = [str(r.relative_to(mf.run_root(r).parent)) for r in runs]
             seeds.append(per_seed(runs, args.test_p).assign(agent=label, lambda_dep=lam))
     seeds = pd.concat(seeds, ignore_index=True)
     agents = list(dict.fromkeys(seeds["agent"]))
-    info = RunInfo(args.out, "scripts/make_tradeoff.py", first / "config_resolved.yaml",
+    config = mf.run_root(first) / "config_resolved.yaml"
+    info = RunInfo(args.out, "scripts/make_tradeoff.py", config,
                    seeds=[], args={"runs": used, **vars(args)})  # fmt: skip
 
     points = summarise(seeds)

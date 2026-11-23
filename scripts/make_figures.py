@@ -7,6 +7,8 @@ Usage:
         --optimum "results/*_optimum-test-lamdep500" --out reports/p2-warmstart
 
 Each group = one agent, several seeds (runs evaluated with scripts/evaluate_model.py).
+A glob may match run folders (results read from their eval/) or one evaluation folder
+inside each run, e.g. "results/*_lam500-trusting_s?/eval_safety-d0.5" (safety layer).
 Writes to --out (default results/<run_id>_figures/):
 - summary.csv   per agent and test world: mean, std, 95 % CI and n over seeds
 - paired.csv    per test world, every agent − the FIRST agent, paired by seed: mean
@@ -48,7 +50,18 @@ METRICS = [
 ]
 
 
+def run_root(path: Path) -> Path:
+    """The run folder, whether `path` is the run itself or one of its eval* folders."""
+    return path.parent if path.name.startswith("eval") else path
+
+
+def eval_dir(path: Path) -> Path:
+    """Folder with the test results: the given eval* folder, or the run's eval/."""
+    return path if path.name.startswith("eval") else path / "eval"
+
+
 def seed_of(run: Path) -> int:
+    run = run_root(run)
     match = re.search(r"_s(\d+)$", run.name)
     if not match:
         raise ValueError(f"cannot read the seed from {run.name}")
@@ -71,12 +84,12 @@ def per_run_results(groups: dict[str, list[Path]]) -> pd.DataFrame:
     rows = []
     for agent, runs in groups.items():
         for run in runs:
-            path = run / "eval" / "test_summary.csv"
+            path = eval_dir(run) / "test_summary.csv"
             if not path.exists():
                 raise SystemExit(f"{path} missing: run scripts/evaluate_model.py first")
             df = pd.read_csv(path)
             for _, r in df.iterrows():
-                row = {"agent": agent, "seed": seed_of(run), "run": run.name}
+                row = {"agent": agent, "seed": seed_of(run), "run": run_root(run).name}
                 row["test_p_early"] = r["test_p_early"]
                 row.update({m: r[m] for m in METRICS if m in r})
                 rows.append(row)
@@ -155,7 +168,7 @@ def drivers(groups: dict[str, list[Path]], ref_dir: Path | None) -> pd.DataFrame
     rows = []
     for agent, runs in groups.items():
         for run in runs:
-            for f in sorted((run / "eval").glob("test_p*_evs.csv")):
+            for f in sorted(eval_dir(run).glob("test_p*_evs.csv")):
                 p = float(re.search(r"test_p([\d.]+)_evs", f.name).group(1))
                 rows.append({"agent": agent, "test_p_early": p, **car_stats(pd.read_csv(f))})
     if ref_dir is not None:  # reference policies: one deterministic set of test days
@@ -208,9 +221,14 @@ def main() -> None:
     info = RunInfo(
         out,
         "scripts/make_figures.py",
-        first / "config_resolved.yaml",
+        run_root(first) / "config_resolved.yaml",
         seeds=[],
-        args={"groups": {k: [r.name for r in v] for k, v in groups.items()}, **vars(args)},
+        args={
+            "groups": {
+                k: [str(r.relative_to(run_root(r).parent)) for r in v] for k, v in groups.items()
+            },
+            **vars(args),
+        },  # fmt: skip
     )
 
     per_run = per_run_results(groups)
@@ -231,12 +249,12 @@ def main() -> None:
     curves = []
     for agent, runs in groups.items():
         for run in runs:
-            v = pd.read_csv(run / "val_curve.csv")[["timesteps", "return"]]
-            curves.append(v.assign(agent=agent, run=run.name))
+            v = pd.read_csv(run_root(run) / "val_curve.csv")[["timesteps", "return"]]
+            curves.append(v.assign(agent=agent, run=run_root(run).name))
     plot_learning(pd.concat(curves, ignore_index=True), agents, out / "learning.png")
 
     worlds = sorted(
-        {float(m.group(1)) for f in first.glob("eval/test_p*_trajectories.csv.gz")
+        {float(m.group(1)) for f in eval_dir(first).glob("test_p*_trajectories.csv.gz")
          if (m := re.search(r"test_p([\d.]+)_traj", f.name))}
     )  # fmt: skip
     for world in worlds:

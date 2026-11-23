@@ -11,6 +11,9 @@ Saved in results/<run_id>/eval/: <split>_p<p>_episodes.csv, <split>_p<p>_evs.csv
 summary.csv (one row per world) and run_info.json; also logged to wandb.
 (--checkpoint final / pretrained: saved in eval_final/ / eval_pretrained/ instead.)
 --trajectories also saves every car's state per step, for the hedging analysis.
+--safety-deadline (and --safety-cap) plays the agent behind the safety layer
+(agents/safety.py); results go to eval_safety-d<deadline>[-cap<cap>]/ (and
+eval_safety-...-_acn/ for the ACN worlds).
 
 Real departures (Phase 6, ADR-0009): --acn-scale 0.5 1 also tests in worlds where early
 departures follow ACN-Data (1 = as often as real drivers, 0.5 = half as often), saved in
@@ -27,6 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from smartev2g.agents.safety import SafetyLayer
 from smartev2g.agents.train import env_kwargs, load_config, load_trained_policy
 from smartev2g.eval.evaluate import (
     acn_world_config,
@@ -71,6 +75,18 @@ def main() -> None:
         action="store_true",
         help="also save every car's state per step (<split>_p<p>_trajectories.csv.gz)",
     )
+    p.add_argument(
+        "--safety-deadline",
+        type=float,
+        default=None,
+        help="safety layer: reach target by this share of the announced stay",
+    )
+    p.add_argument(
+        "--safety-cap",
+        type=float,
+        default=None,
+        help="safety layer: no charging above target + this SoC fraction",
+    )
     args = p.parse_args()
 
     cfg = load_config(args.run / "config_resolved.yaml")
@@ -79,7 +95,12 @@ def main() -> None:
         raise SystemExit("nothing to evaluate: give --p-early and/or --acn-scale values")
     # Default (best) -> eval/; another checkpoint gets its own folder (eval_final/, ...).
     out = args.run / ("eval" if args.checkpoint in (None, "best") else f"eval_{args.checkpoint}")
+    if args.safety_deadline is not None:  # agent behind the safety layer: own folder
+        cap = f"-cap{args.safety_cap:g}" if args.safety_cap is not None else ""
+        out = out.with_name(f"{out.name}_safety-d{args.safety_deadline:g}{cap}")
     policy, checkpoint = load_trained_policy(cfg, args.run, args.checkpoint)
+    if args.safety_deadline is not None:
+        policy = SafetyLayer(policy, deadline=args.safety_deadline, cap=args.safety_cap)
 
     # What the agent was trained with. An ACN-trained agent has no single p_early (it is
     # per plug-in hour), so it is labelled by its departure model, not as "p_early 0".
@@ -100,6 +121,8 @@ def main() -> None:
                        seeds, {k: str(v) for k, v in vars(args).items()})  # fmt: skip
         rows = []
         for world, tag, label in worlds:
+            if hasattr(policy, "n_corrected"):
+                policy.n_corrected = 0  # count the safety layer's corrections per world
             recorder = TrajectoryRecorder() if args.trajectories else None
             episodes, cars = evaluate_policy(policy, seeds, env_kwargs(world), recorder)
             if recorder is not None:
@@ -112,6 +135,7 @@ def main() -> None:
                 **train_label,
                 **label,
                 "checkpoint": checkpoint,
+                "safety_corrections": getattr(policy, "n_corrected", 0),
                 **episodes[SUMMARY_COLUMNS].mean().to_dict(),
             })  # fmt: skip
         summary = pd.DataFrame(rows)
