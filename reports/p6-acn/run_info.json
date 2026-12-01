@@ -1,0 +1,70 @@
+{
+  "run_id": "p6-acn",
+  "script": "scripts/analyze_acn.py",
+  "args": {
+    "config": "configs/data/acn.yaml"
+  },
+  "config_path": "configs/data/acn.yaml",
+  "config": {
+    "api_url": "https://ev.caltech.edu/api/v1/sessions/{site}",
+    "sites": [
+      "caltech",
+      "jpl",
+      "office001"
+    ],
+    "page_size": 100,
+    "pause_s": 0.2,
+    "timeout_s": 120,
+    "max_retries": 6,
+    "retry_wait_s": 5,
+    "out_dir": "data/acn",
+    "analysis": {
+      "early_threshold_min": 15,
+      "weekdays_only": true,
+      "min_sessions_per_day": 5,
+      "out_dir": "reports/p6-acn",
+      "fit_out": "configs/departures/acn_fitted.yaml",
+      "min_sessions_per_hour": 50,
+      "cut_quantile_step": 0.01
+    }
+  },
+  "seeds": [],
+  "git": {
+    "commit": "7d1766900d04281b4c00264e2d03263760e3ce6f",
+    "branch": "yeshas/feat/p6-acn-data",
+    "dirty": false
+  },
+  "packages": {
+    "ev2gym": "2.0.0",
+    "gymnasium": "1.4.0",
+    "stable-baselines3": "2.9.2",
+    "sb3-contrib": "2.9.2",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.4.6",
+    "pandas": "2.3.3"
+  },
+  "hardware": {
+    "host": "BOOK-2PPD3DCHRN",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "gpus": []
+  },
+  "start_time": "2026-12-01T15:28:51",
+  "end_time": "2026-12-01T15:28:55",
+  "wall_clock_s": 9.15,
+  "results": {
+    "n_sessions_total": 66745,
+    "n_sessions": 45480,
+    "p_early": 0.32924362357080034,
+    "p_on_time": 0.13003518029903255,
+    "p_late": 0.5407211961301671,
+    "early_min_median": 125.11666666666667,
+    "cut_fraction_mean": 0.4078632638180417,
+    "cut_fraction_p10": 0.08460411169744946,
+    "cut_fraction_p50": 0.3635558000244469,
+    "cut_fraction_p90": 0.8283864087301588,
+    "announced_stay_h_median": 6.0
+  }
+}
