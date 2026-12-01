@@ -1,0 +1,40 @@
+# Phase 6 (ADR-0009): train with REAL early departures fitted to ACN-Data, real charging
+# need setup (configs/experiments/p4_arrival.yaml, ADR-0008), λ_dep 500.
+#   PPO-RiskAware-ACN and PPO-Oracle-ACN × 10 seeds = 20 runs (~1–1.5 h each, 6M steps).
+# Every run is tested in the synthetic worlds (comparable with reports/p4-arrival/) AND in
+# ACN worlds at half and full real frequency (results/<run>/eval_acn/).
+#
+# PPO-Trusting and PPO-RiskAware p0.2 are NOT retrained: the p4-arrival λ 500 runs (same
+# config, 10 seeds each) only need testing in the ACN worlds, on the machine that has them:
+#   for r in results/*_p4-arrival-lam500-trusting_s? results/*_p4-arrival-lam500-riskaware-p0.2_s?; do
+#     .venv/bin/python scripts/evaluate_model.py --run "$r" --p-early --acn-scale 0.5 1 --trajectories
+#   done
+# (writes only <run>/eval_acn/; the existing eval/ results are not touched; ~10 min per run)
+#
+# On the training server:
+#   setsid nohup .venv/bin/python scripts/sweep.py configs/sweeps/p6_acn.yaml \
+#       > results/logs/p6-acn.log 2>&1 < /dev/null &
+# On TAMU HPRC (Slurm job array, one job per array task): see scripts/hprc/README.md.
+
+name: p6-acn
+config: configs/experiments/p4_arrival.yaml
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+max_parallel: 20
+cleanup_wandb: true
+evaluate:
+  p_early: [0, 0.05, 0.1, 0.2]
+  acn_scale: [0.5, 1.0]
+  trajectories: true
+
+grid:
+  lambda:
+    - {label: lam500, set: {env.reward_kwargs.lambda_dep: 500.0}}
+  agent:
+    - label: riskaware-acn
+      set: {agent: PPO-RiskAware, env.departures: {model: acn, by_hour: true, p_scale: 1.0}}
+    - label: oracle-acn
+      set:
+        agent: PPO-Oracle
+        env.state_function: V2G_profit_max_laxity_dayahead_oracle
+        env.departures: {model: acn, by_hour: true, p_scale: 1.0}
+        pretrain.expert: optimum-real

@@ -111,3 +111,31 @@ def test_sweep_runs_trains_and_evaluates(tmp_path, monkeypatch):
     before = sorted(p.name for p in results.iterdir())
     sweep.drive(str(path), results, dry_run=False)
     assert sorted(p.name for p in results.iterdir()) == before
+
+
+def test_acn_results_missing_means_evaluate_again(tmp_path):
+    """With acn_scale in the sweep, a run is only done once eval_acn/ exists too."""
+    spec = sweep.load_sweep(tiny_setup(tmp_path))
+    spec["evaluate"]["acn_scale"] = [1.0]
+    job = sweep.expand(spec)[0]
+    run = tmp_path / "results" / f"20990101-000000_{sweep.run_name(spec, job)}"
+    (run / "eval").mkdir(parents=True)
+    (run / "run_info.json").write_text("{}")
+    (run / "eval" / "test_summary.csv").write_text("x")
+    assert sweep.job_state(spec, job, tmp_path / "results", None)[0] == "evaluate"
+    (run / "eval_acn").mkdir()
+    (run / "eval_acn" / "test_acn_summary.csv").write_text("x")
+    assert sweep.job_state(spec, job, tmp_path / "results", None)[0] == "done"
+
+
+def test_list_jobs_gives_one_line_per_job(tmp_path):
+    """--list-jobs is what the HPRC job array reads (index i = line i + 1)."""
+    import subprocess
+    import sys
+
+    path = tiny_setup(tmp_path)
+    out = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "sweep.py"), str(path), "--list-jobs"],
+        capture_output=True, text=True, check=True, cwd=REPO_ROOT,
+    ).stdout.split("\n")  # fmt: skip
+    assert [line for line in out if line] == ["trusting 0", "riskaware 0"]

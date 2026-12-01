@@ -119,7 +119,11 @@ def job_state(
     if run is None:
         return "train", None
     if (run / "run_info.json").exists():
-        if spec["evaluate"] and not (run / "eval" / "test_summary.csv").exists():
+        ev = spec["evaluate"]
+        if ev and not (run / "eval" / "test_summary.csv").exists():
+            return "evaluate", run
+        # Real-departure test worlds (Phase 6) live in eval_acn/: re-test if they are missing.
+        if ev and ev.get("acn_scale") and not (run / "eval_acn" / "test_acn_summary.csv").exists():
             return "evaluate", run
         return "done", run
     if any((run / "checkpoints").glob("ppo_*_steps.zip")):
@@ -159,6 +163,8 @@ def run_job(sweep_file: str, variant: str, seed: int, results_dir: Path) -> None
         ev = spec["evaluate"]
         cmd = [sys.executable, str(REPO_ROOT / "scripts" / "evaluate_model.py"), "--run", str(run)]
         cmd += ["--p-early", *[str(p) for p in ev.get("p_early", [0.0, 0.05, 0.1, 0.2])]]
+        if ev.get("acn_scale"):  # real ACN-Data departures too (Phase 6, ADR-0009)
+            cmd += ["--acn-scale", *[str(s) for s in ev["acn_scale"]]]
         if ev.get("trajectories"):
             cmd.append("--trajectories")
         subprocess.run(cmd, check=True, cwd=REPO_ROOT)
@@ -178,7 +184,7 @@ def remove_synced_wandb(run: Path) -> None:
     mode = os.environ.get("WANDB_MODE") or (cfg.get("logging") or {}).get("wandb", "online")
     if mode != "online":
         return
-    for folder in (run / "wandb", run / "eval" / "wandb"):
+    for folder in (run / "wandb", run / "eval" / "wandb", run / "eval_acn" / "wandb"):
         shutil.rmtree(folder, ignore_errors=True)
 
 
@@ -254,11 +260,34 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("sweep", help="sweep file (configs/sweeps/*.yaml)")
     p.add_argument("--dry-run", action="store_true", help="only show each job's state")
-    p.add_argument("--job", nargs=2, metavar=("VARIANT", "SEED"), help=argparse.SUPPRESS)
+    p.add_argument(
+        "--job",
+        nargs=2,
+        metavar=("VARIANT", "SEED"),
+        help="run ONE job (train + test) in this process; used by the driver and by "
+        "cluster job arrays (scripts/hprc/)",
+    )
+    p.add_argument(
+        "--list-jobs",
+        action="store_true",
+        help="print one 'VARIANT SEED' line per job (for cluster job arrays) and exit",
+    )
+    p.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help="only collect the imitation teacher's data (cached), so jobs started at the "
+        "same time on a cluster do not all compute it at once",
+    )
     p.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
     args = p.parse_args()
     if args.job:
         run_job(args.sweep, args.job[0], int(args.job[1]), args.results_dir)
+    elif args.list_jobs:
+        for job in expand(load_sweep(args.sweep)):
+            print(job["variant"], job["seed"])
+    elif args.prepare_only:
+        spec = load_sweep(args.sweep)
+        prepare_teacher_data(spec, expand(spec))
     else:
         drive(args.sweep, args.results_dir, args.dry_run)
 

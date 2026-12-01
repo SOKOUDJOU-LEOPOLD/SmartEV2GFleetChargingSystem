@@ -241,7 +241,9 @@ def make_env(
         charging_target: battery level (0..1) every driver wants when leaving, e.g. 0.8
             (ADR-0006). None = the EV2Gym config's `desired_capacity` (1.0 = full).
         departures: hidden early departures, e.g. {"p_early": 0.1, "cut_min": 0.1,
-            "cut_max": 0.5} (envs/departure_models.py). None = everyone leaves on time.
+            "cut_max": 0.5} (synthetic) or {"model": "acn", "by_hour": True, "p_scale": 1.0}
+            (fitted to real ACN-Data drivers, ADR-0009); see envs/departure_models.py.
+            None = everyone leaves on time.
         arrival_rule: "ev2gym" (arrival = full − the driver's energy) or "target"
             (arrival = charging_target − the driver's energy; ADR-0008).
         verbose: print EV2Gym's step-by-step messages.
@@ -255,16 +257,27 @@ def make_env(
     # EV2Gym only accepts a config *file*, so we write the resolved config to a
     # temporary file, build the env (it reads everything in its constructor),
     # then delete the file.
+    env_cfg = load_env_config(config_path)
+    # Clock of the episode, so a departure model can tell the hour of each step (the
+    # ACN model's early-leave rate depends on the plug-in hour). Only valid when every
+    # episode starts at the same time.
+    clock = {
+        "start_minute": 60 * env_cfg["hour"] + env_cfg["minute"],
+        "step_minutes": env_cfg["timescale"],
+    }
+    if departures and departures.get("by_hour", True) and departures.get("model") == "acn":
+        if env_cfg.get("random_hour", False):
+            raise ValueError("ACN by-hour departures need a fixed start hour (random_hour: False)")
     fd, tmp = tempfile.mkstemp(suffix=".yaml", prefix="ev2gym_cfg_")
     try:
         with os.fdopen(fd, "w") as f:
-            yaml.safe_dump(load_env_config(config_path), f)
+            yaml.safe_dump(env_cfg, f)
         env_class, extra = EV2Gym, {}
         if charging_target is not None or departures or arrival_rule != "ev2gym":
             env_class = ProjectEV2Gym
             extra = {
                 "charging_target": charging_target,
-                "departure_model": make_departure_model(departures),
+                "departure_model": make_departure_model(departures, clock),
                 "arrival_rule": arrival_rule,
             }
         return env_class(

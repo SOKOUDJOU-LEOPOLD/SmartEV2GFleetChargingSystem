@@ -1,0 +1,27 @@
+# ACN-Data download (Phase 6). Caltech's public EV charging dataset: every session has
+# the plug-in and unplug times, and drivers who used the mobile app also typed the time
+# they planned to leave ("requestedDeparture"). Ref: [R2] Lee, Li & Low 2019.
+# Used by: scripts/download_acn.py --config configs/data/acn.yaml
+
+api_url: https://ev.caltech.edu/api/v1/sessions/{site}
+sites: [caltech, jpl, office001]   # the three public sites
+page_size: 100                     # sessions per request (the API caps pages at 100)
+pause_s: 0.2                       # wait between requests, to be gentle with the server
+timeout_s: 120
+max_retries: 6                     # server errors (502/503/504) are retried ...
+retry_wait_s: 5                    # ... after 5, 10, 20, 40, 80, 160 s
+out_dir: data/acn                  # not committed (CODING_RULES §8)
+
+# Analysis (scripts/analyze_acn.py): requested vs real departure.
+analysis:
+  # A driver counts as leaving EARLY if they unplug at least one simulator step
+  # (EV2Gym timescale = 15 min, configs/env/v2g_profitmax_20port.yaml) before the
+  # time they typed in the app. Smaller gaps are invisible to the simulator anyway.
+  early_threshold_min: 15
+  weekdays_only: true     # the simulator only plays weekdays (simulation_days: weekdays)
+  min_sessions_per_day: 5 # days with fewer app sessions are too noisy for a daily early rate
+  out_dir: reports/p6-acn
+  # Fitted departure model for the simulator (ACNDepartureModel, ADR-0009).
+  fit_out: configs/departures/acn_fitted.yaml
+  min_sessions_per_hour: 50   # hours with fewer sessions use the all-hours p_early
+  cut_quantile_step: 0.01     # cut fraction stored at quantiles 0, 0.01, ..., 1
