@@ -1,0 +1,117 @@
+{
+  "run_id": "deliverable1",
+  "script": "scripts/make_deliverable1.py",
+  "args": {
+    "config": "configs/reports/deliverable1.yaml"
+  },
+  "config_path": "configs/reports/deliverable1.yaml",
+  "config": {
+    "out_dir": "reports/deliverable1",
+    "trusting": "PPO-Trusting",
+    "heatmap": {
+      "source": "reports/p4-main-grid/lam{lam}",
+      "lambdas": [
+        200,
+        500,
+        1000
+      ],
+      "rows": {
+        "PPO-Trusting": 0.0,
+        "RiskAware p0.05": 0.05,
+        "RiskAware p0.1": 0.1,
+        "RiskAware p0.2": 0.2
+      },
+      "test_p": [
+        0.0,
+        0.05,
+        0.1,
+        0.2
+      ]
+    },
+    "gap_to_oracle": {
+      "test_p": [
+        0.05,
+        0.1,
+        0.2
+      ],
+      "setups": [
+        {
+          "setup": "light charging need (ADR-0007)",
+          "source": "reports/p4-main-grid/lam500",
+          "lambda_dep": 500,
+          "pairs": [
+            [
+              "RiskAware p0.1",
+              "Oracle p0.1"
+            ],
+            [
+              "RiskAware p0.2",
+              "Oracle p0.2"
+            ]
+          ]
+        },
+        {
+          "setup": "real charging need (ADR-0008)",
+          "source": "reports/p4-arrival/lam500",
+          "lambda_dep": 500,
+          "pairs": [
+            [
+              "RiskAware p0.2",
+              "Oracle p0.2"
+            ]
+          ]
+        }
+      ]
+    },
+    "results_table": {
+      "sources": {
+        "200": "reports/p5-tradeoff/lam200",
+        "500": "reports/p4-arrival/lam500",
+        "1000": "reports/p4-arrival/lam1000",
+        "2000": "reports/p5-tradeoff/lam2000"
+      },
+      "agents": [
+        "PPO-Trusting",
+        "RiskAware p0.2",
+        "Oracle p0.2"
+      ],
+      "test_p": [
+        0.0,
+        0.2
+      ]
+    }
+  },
+  "seeds": [],
+  "git": {
+    "commit": "c6ddef85b427c184d1b83e9a76059369db1d33bc",
+    "branch": "yeshas/docs/p5-deliverable1",
+    "dirty": false
+  },
+  "packages": {
+    "ev2gym": "2.0.0",
+    "gymnasium": "1.4.0",
+    "stable-baselines3": "2.9.2",
+    "sb3-contrib": "2.9.2",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.4.6",
+    "pandas": "2.3.3"
+  },
+  "hardware": {
+    "host": "BOOK-2PPD3DCHRN",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "gpus": []
+  },
+  "start_time": "2026-11-30T20:51:24",
+  "end_time": "2026-11-30T20:51:25",
+  "wall_clock_s": 6.51,
+  "results": {
+    "gap_closed_score_pct_at_max_test_p": {
+      "light charging need (ADR-0007) / RiskAware p0.1": 33.0,
+      "light charging need (ADR-0007) / RiskAware p0.2": 61.1,
+      "real charging need (ADR-0008) / RiskAware p0.2": 58.7
+    }
+  }
+}

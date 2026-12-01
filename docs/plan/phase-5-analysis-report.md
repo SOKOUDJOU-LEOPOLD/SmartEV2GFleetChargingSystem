@@ -11,12 +11,12 @@
 - [ ] Aggregate all runs: mean ± 95% CI over seeds (bootstrap; consider IQM — Agarwal et al. 2021)
 - [x] **Profit vs. shortfall trade-off curves** (Pareto front) per agent across λ values (λ 200 / 500 / 1000 / 2000, real charging need; `scripts/make_tradeoff.py`)
 - [x] Longer-training check (λ 1000, 12M vs 6M steps, 3 seeds): ≤ 1.5 points, training length is not the bottleneck
-- [ ] **Train/test heatmaps**: rows = training p_early, columns = test p_early, value = shortfall / profit
+- [x] **Train/test heatmaps**: rows = training p_early, columns = test p_early, value = shortfall / profit (score, money, early leavers below 70 % vs PPO-Trusting; light-charging-need grid, the only one with every training p_early; `scripts/make_deliverable1.py`, [`reports/deliverable1/`](../../reports/deliverable1/README.md))
 - [ ] **Hedging plots**: average SoC margin and V2G discharge vs. time-to-announced-departure, PPO-RiskAware vs PPO-Trusting
-- [ ] **Gap closed vs. oracle**: how much of the PPO-Trusting → PPO-Oracle gap PPO-RiskAware closes
+- [x] **Gap closed vs. oracle**: how much of the PPO-Trusting → PPO-Oracle gap PPO-RiskAware closes (λ 500, 20 % early: 59 % real need, 61 % light; `gap_to_oracle.csv`)
 - [ ] Learning & loss curves for representative runs
-- [ ] Results tables (proposal §11 metrics)
-- [ ] Write-up in `reports/deliverable1/` (figures + summary CSV committed)
+- [x] Results tables (proposal §11 metrics) — `results_table.md` / `.csv` (transformer overload not in the committed summaries: to add)
+- [ ] Write-up in `reports/deliverable1/` (figures + summary CSV committed) — draft by Yeshas, waiting for Leopold's review
 
 ## GATE to the stretch goal
 - [ ] Hypothesis answered clearly (positive or negative), robust across seeds and λ
