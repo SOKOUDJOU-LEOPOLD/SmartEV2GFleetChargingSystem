@@ -252,3 +252,74 @@ def plot_tradeoff(points: pd.DataFrame, agents: list[str], p_early: float, path:
     ax.legend(frameon=False, fontsize=8, loc="upper left", labelcolor=TEXT)
     _save(fig, path, "Money vs driver protection across penalty weights λ_dep "
                      "(mean over seeds, bars = 95 % CI)")  # fmt: skip
+
+
+# Diverging ramp for "difference to PPO-Trusting": red = worse, grey = no change, blue =
+# better. Two steps per arm and a grey (not coloured) midpoint, so "no change" reads as
+# nothing happening.
+DIVERGING = ["#a52f2e", "#e34948", "#f0efec", "#3987e5", "#184f95"]
+
+
+def plot_train_test_heatmaps(panels: list[dict], lambdas: list[float], path: Path) -> None:
+    """Train/test heatmaps: one row of panels per metric, one column per λ_dep.
+
+    Each panel: rows = training p_early, columns = test p_early. A cell is the difference
+    to PPO-Trusting (trained at p_early 0) in the SAME test world, coloured blue when
+    better and red when worse, so the harder-world effect that hits every agent drops out.
+    The PPO-Trusting row is the reference: its cells show its own value instead.
+
+    panels: dicts with keys
+      title           metric name for the row
+      diff            {λ: DataFrame} differences (index = train p, columns = test p)
+      base            {λ: Series} PPO-Trusting's own values per test p
+      higher_is_better  True for score / money, False for "early leavers below 70 %"
+      fmt             number format of the cell text, e.g. "{:+.1f}"
+    """
+    nrows, ncols = len(panels), len(lambdas)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(3.6 * ncols + 0.8, 2.9 * nrows),
+                             facecolor=SURFACE, squeeze=False,
+                             layout="constrained")  # fmt: skip
+    for r, panel in enumerate(panels):
+        diffs = [panel["diff"][lam] for lam in lambdas]
+        vmax = max(float(np.nanmax(np.abs(d.to_numpy(dtype=float)))) for d in diffs) or 1.0
+        cmap = matplotlib.colors.LinearSegmentedColormap.from_list(
+            "div", DIVERGING if panel["higher_is_better"] else DIVERGING[::-1]
+        ).with_extremes(bad=SURFACE)  # empty cell = no early leavers in that world
+        for c, lam in enumerate(lambdas):
+            ax, d = axes[r][c], panel["diff"][lam]
+            grid = d.to_numpy(dtype=float)
+            image = ax.imshow(grid, cmap=cmap, vmin=-vmax, vmax=vmax, aspect="auto")
+            for i in range(len(d.index)):
+                for j, test_p in enumerate(d.columns):
+                    v = grid[i, j]
+                    if np.isnan(v):
+                        text, color = "—", MUTED
+                    elif i == 0:  # reference row: PPO-Trusting's own value
+                        text = "ref " + panel["fmt"].format(panel["base"][lam][test_p])
+                        text, color = text.replace("+", ""), TEXT_2
+                    else:
+                        # Round first so a tiny difference prints as "0.0", not "-0.0".
+                        rounded = round(v, 1)
+                        text = "0.0" if rounded == 0 else panel["fmt"].format(rounded)
+                        color = SURFACE if abs(v) > 0.6 * vmax else TEXT
+                    ax.text(j, i, text, ha="center", va="center", fontsize=7.5, color=color)
+            ax.set_xticks(range(len(d.columns)), [f"{p:.0%}" for p in d.columns])
+            ax.set_yticks(range(len(d.index)), [f"{p:.0%}" for p in d.index])
+            ax.tick_params(colors=TEXT_2, labelsize=8, length=0)
+            for side in ax.spines.values():
+                side.set_visible(False)
+            ax.set_title(f"{panel['title']} · λ_dep {lam:g}", fontsize=9, color=TEXT,
+                         loc="left")  # fmt: skip
+            if r == nrows - 1:
+                ax.set_xlabel("Test world: % leaving early", fontsize=8, color=TEXT_2)
+            if c == 0:
+                ax.set_ylabel("Trained with % leaving early", fontsize=8, color=TEXT_2)
+        bar = fig.colorbar(image, ax=list(axes[r]), fraction=0.02, pad=0.01)
+        bar.ax.tick_params(colors=TEXT_2, labelsize=7)
+        bar.set_label("vs PPO-Trusting (blue = better)", fontsize=7, color=TEXT_2)
+        bar.outline.set_visible(False)
+    fig.suptitle("Train/test grid: difference to PPO-Trusting in the same test world "
+                 "(mean over 10 seeds; light-charging-need setup, ADR-0007)",
+                 fontsize=10, color=TEXT, x=0.01, ha="left")  # fmt: skip
+    fig.savefig(path, dpi=200, facecolor=SURFACE, bbox_inches="tight")
+    plt.close(fig)
