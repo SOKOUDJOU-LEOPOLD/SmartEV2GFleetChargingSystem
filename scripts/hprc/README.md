@@ -1,12 +1,11 @@
 # Running the Phase 6 sweep on TAMU HPRC (Grace)
 
-The sweep (`configs/sweeps/p6_acn.yaml`) is 20 training runs: PPO-RiskAware-ACN and
-PPO-Oracle-ACN × 10 seeds, about 1–1.5 h each. On HPRC each run is one task of a Slurm
-**job array**, all 20 on compute nodes at once. You never run training on the login node.
-PPO-Trusting and PPO-RiskAware p0.2 are already trained (Leopold's p4-arrival runs) and
-only need testing in the ACN worlds; see the sweep file's header.
+The sweep (`configs/sweeps/p6_acn.yaml`) is 40 training runs: PPO-Trusting,
+PPO-RiskAware p0.2, PPO-RiskAware-ACN and PPO-Oracle-ACN × 10 seeds, about 1–2 h each. On
+HPRC each run is one task of a Slurm **job array**; Slurm runs as many at once as the
+cluster allows. You never run training on the login node.
 
-Cost estimate: 20 runs × 8 cores × ~1.5–2 h ≈ **250–330 core-hours** (Service Units),
+Cost estimate: 40 runs × 8 cores × ~1.5–2 h ≈ **500–650 core-hours** (Service Units),
 plus ~30 for the teacher step and ~10 for the test job. Check your balance with `myproject`.
 
 > HPRC details (host names, `$SCRATCH`, quotas, partitions, accounts) can change; if a
@@ -46,12 +45,12 @@ tail -30 results/logs/smartev2g-tests-*.log  # expect "N passed", no failures
 This also runs the tiny training tests that fail on Windows (PyTorch model reload), so it
 is the first real check that training + evaluation work end to end.
 
-## 4. Launch: teacher data first, then the 20 runs
+## 4. Launch: teacher data first, then the 40 runs
 ```bash
 JOB=$(sbatch --parsable scripts/hprc/prepare.slurm)
 sbatch --dependency=afterok:$JOB scripts/hprc/train_array.slurm
 ```
-The array waits until the teacher data is cached, then runs all 20 tasks.
+The array waits until the teacher data is cached, then starts all 40 tasks.
 If Slurm asks for an account, add `--account=<your project>` (see `myproject`).
 
 ## 5. Watch it

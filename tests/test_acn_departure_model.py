@@ -119,3 +119,30 @@ def test_acn_test_world_runs_a_policy() -> None:
     half = acn_world_config(cfg, p_scale=0.5)
     fewer, _ = evaluate_policy(RandomPolicy(seed=0), [1_000_000, 1_000_001], env_kwargs(half))
     assert fewer["n_early"].sum() <= episodes["n_early"].sum()  # nested: never more early cars
+
+
+def test_warm_start_teacher_data_with_acn_departures(tmp_path, monkeypatch):
+    """The imitation warm start of the real Phase 6 runs (configs/sweeps/p6_acn.yaml):
+    the teacher plays days with ACN departures, for RiskAware-ACN (trusts announced
+    departures) and for Oracle-ACN (knows real ones, Oracle observation)."""
+    from smartev2g.agents import imitation
+    from smartev2g.agents.train import env_kwargs, load_config
+
+    monkeypatch.setattr(imitation, "CACHE_DIR", tmp_path)
+    acn = {"model": "acn", "by_hour": True, "p_scale": 1.0}
+    riskaware = load_config("configs/experiments/p4_arrival.yaml")
+    riskaware["env"]["departures"] = acn
+    oracle = load_config("configs/experiments/p4_arrival.yaml")
+    oracle["env"]["departures"] = acn
+    oracle["env"]["state_function"] = "V2G_profit_max_laxity_dayahead_oracle"
+
+    announced = imitation.collect_expert_data(env_kwargs(riskaware), days=2, first_day=900_000,
+                                              workers=2)  # fmt: skip
+    real = imitation.collect_expert_data(env_kwargs(oracle), days=2, first_day=900_000,
+                                         workers=2, expert="optimum-real")  # fmt: skip
+    assert len(list(tmp_path.glob("*.npz"))) == 2  # separate caches, no mix-up
+    for data in (announced, real):
+        assert len(data["rewards"]) > 0
+        assert all(np.isfinite(v).all() for v in data.values() if v.dtype.kind == "f")
+    # Knowing who really leaves early is worth reward on the same days.
+    assert real["rewards"].sum() > announced["rewards"].sum()

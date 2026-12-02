@@ -2,11 +2,11 @@
 # Step 3 on HPRC: one Slurm array task per sweep job (train + test), using the sweep's
 # own --job mode, so runs are named, resumed and evaluated exactly as on the server.
 # Array index i = line i+1 of `python scripts/sweep.py <sweep> --list-jobs`.
-#   sbatch scripts/hprc/train_array.slurm                    # all 20 jobs at once
+#   sbatch scripts/hprc/train_array.slurm                    # all 40 jobs
 #   sbatch --array=7,13 scripts/hprc/train_array.slurm       # re-run / resume chosen jobs
 # A job that hits the time limit resumes from its last checkpoint when re-submitted.
 #SBATCH --job-name=p6-acn
-#SBATCH --array=0-19%20
+#SBATCH --array=0-39
 #SBATCH --time=05:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8         # 16 simulator processes used ~5–6 cores on the server

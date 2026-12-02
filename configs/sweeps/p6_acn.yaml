@@ -1,15 +1,21 @@
-# Phase 6 (ADR-0009): train with REAL early departures fitted to ACN-Data, real charging
-# need setup (configs/experiments/p4_arrival.yaml, ADR-0008), λ_dep 500.
-#   PPO-RiskAware-ACN and PPO-Oracle-ACN × 10 seeds = 20 runs (~1–1.5 h each, 6M steps).
+# Phase 6 (ADR-0009): does training with hidden early departures still pay off when the
+# departures follow REAL drivers (ACN-Data)? Real charging need setup
+# (configs/experiments/p4_arrival.yaml, ADR-0008), λ_dep 500, 4 agents × 10 seeds = 40 runs
+# (~1–2 h each, 6M steps). All four agents are trained here, on the same machine and code,
+# so the comparison does not depend on run folders from another machine:
+#   - PPO-Trusting:        no early departures in training (the control)
+#   - PPO-RiskAware p0.2:  the Deliverable 1 agent, trained on the SYNTHETIC rule;
+#                          tested on real behaviour = does the synthetic training transfer?
+#   - PPO-RiskAware-ACN:   trained on real ACN departures (by plug-in hour)
+#   - PPO-Oracle-ACN:      real ACN departures, sees the real departure times (upper bound)
 # Every run is tested in the synthetic worlds (comparable with reports/p4-arrival/) AND in
 # ACN worlds at half and full real frequency (results/<run>/eval_acn/).
+# Figures and tables: scripts/make_p6_report.py.
 #
-# PPO-Trusting and PPO-RiskAware p0.2 are NOT retrained: the p4-arrival λ 500 runs (same
-# config, 10 seeds each) only need testing in the ACN worlds, on the machine that has them:
-#   for r in results/*_p4-arrival-lam500-trusting_s? results/*_p4-arrival-lam500-riskaware-p0.2_s?; do
-#     .venv/bin/python scripts/evaluate_model.py --run "$r" --p-early --acn-scale 0.5 1 --trajectories
-#   done
-# (writes only <run>/eval_acn/; the existing eval/ results are not touched; ~10 min per run)
+# (Alternative without retraining: the existing p4-arrival λ 500 Trusting / RiskAware p0.2
+# runs can be tested in the ACN worlds only, on the machine that has them:
+#   .venv/bin/python scripts/evaluate_model.py --run <run> --p-early --acn-scale 0.5 1 --trajectories
+# which writes only <run>/eval_acn/.)
 #
 # On the training server:
 #   setsid nohup .venv/bin/python scripts/sweep.py configs/sweeps/p6_acn.yaml \
@@ -30,6 +36,9 @@ grid:
   lambda:
     - {label: lam500, set: {env.reward_kwargs.lambda_dep: 500.0}}
   agent:
+    - {label: trusting, set: {agent: PPO-Trusting, env.departures: null}}
+    - label: riskaware-p0.2
+      set: {agent: PPO-RiskAware, env.departures: {p_early: 0.2, cut_min: 0.1, cut_max: 0.5}}
     - label: riskaware-acn
       set: {agent: PPO-RiskAware, env.departures: {model: acn, by_hour: true, p_scale: 1.0}}
     - label: oracle-acn
