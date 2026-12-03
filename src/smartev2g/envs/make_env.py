@@ -47,6 +47,9 @@ STATE_FUNCTIONS: dict[str, Callable] = {
     "V2G_profit_max_laxity_dayahead": our_state.V2G_profit_max_laxity_dayahead,
     # PPO-Oracle: same, but the REAL departure time of early leavers (Phase 4).
     "V2G_profit_max_laxity_dayahead_oracle": our_state.V2G_profit_max_laxity_dayahead_oracle,
+    # Same as the day-ahead one + per car the steps since plug-in and the plug-in hour
+    # (time-of-day risk of real drivers, ADR-0009).
+    "V2G_profit_max_laxity_dayahead_arrival": our_state.V2G_profit_max_laxity_dayahead_arrival,
 }
 # Numbers per port in each state function (for observation_names).
 PORT_FEATURES = {
@@ -54,6 +57,7 @@ PORT_FEATURES = {
     "V2G_profit_max_laxity": our_state.PORT_FEATURES_LAXITY,
     "V2G_profit_max_laxity_dayahead": our_state.PORT_FEATURES_LAXITY,
     "V2G_profit_max_laxity_dayahead_oracle": our_state.PORT_FEATURES_LAXITY,
+    "V2G_profit_max_laxity_dayahead_arrival": our_state.PORT_FEATURES_ARRIVAL,
 }
 REWARD_FUNCTIONS: dict[str, Callable] = {
     # EV2Gym's default V2G reward: profit minus a penalty for unhappy drivers.

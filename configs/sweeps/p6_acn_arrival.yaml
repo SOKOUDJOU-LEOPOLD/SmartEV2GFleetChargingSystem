@@ -1,0 +1,36 @@
+# Phase 6 follow-up: does PPO learn time-of-day risk if it can SEE when each car
+# plugged in? Real drivers who plug in in the afternoon leave early about twice as often
+# as morning arrivals (ADR-0009), but the p6-acn agents keep a SMALLER buffer for
+# afternoon cars (reports/p6-acn-results/hedging/by_arrival_paired.csv): their
+# observation has no plug-in time. This sweep adds two numbers per car
+# (since_arrival, arrival_hour; envs/state.py V2G_profit_max_laxity_dayahead_arrival).
+#   - riskaware-acn:          same as configs/sweeps/p6_acn.yaml (control, same machine)
+#   - riskaware-acn-arrival:  same + plug-in time in the observation
+# Everything else identical: real charging need (p4_arrival.yaml), λ_dep 500, ACN
+# departures by plug-in hour in training, same warm-start teacher (Optimum-announced,
+# which now also records the new observation), 10 seeds.
+#
+#   setsid nohup .venv/bin/python scripts/sweep.py configs/sweeps/p6_acn_arrival.yaml \
+#       > results/logs/p6-acn-arrival.log 2>&1 < /dev/null &
+
+name: p6-acn-arrival
+config: configs/experiments/p4_arrival.yaml
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+max_parallel: 5 # shared server: 5 runs × ~17 processes ≈ 85 cores
+cleanup_wandb: true
+evaluate:
+  p_early: [0, 0.2]
+  acn_scale: [0.5, 1.0]
+  trajectories: true
+
+grid:
+  lambda:
+    - {label: lam500, set: {env.reward_kwargs.lambda_dep: 500.0}}
+  agent:
+    - label: riskaware-acn
+      set: {agent: PPO-RiskAware, env.departures: {model: acn, by_hour: true, p_scale: 1.0}}
+    - label: riskaware-acn-arrival
+      set:
+        agent: PPO-RiskAware
+        env.state_function: V2G_profit_max_laxity_dayahead_arrival
+        env.departures: {model: acn, by_hour: true, p_scale: 1.0}
