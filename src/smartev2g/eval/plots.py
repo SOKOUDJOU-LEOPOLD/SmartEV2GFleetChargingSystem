@@ -350,3 +350,37 @@ def plot_train_test_heatmaps(panels: list[dict], lambdas: list[float], path: Pat
                  fontsize=10, color=TEXT, x=0.01, ha="left")  # fmt: skip
     fig.savefig(path, dpi=200, facecolor=SURFACE, bbox_inches="tight")
     plt.close(fig)
+
+
+# PPO training diagnostics: one panel per column of train_progress.csv (SB3 logger).
+# What each one tells (Ref: [R11] PPO; SB3 logger docs):
+TRAINING_PANELS = [
+    ("rollout/ep_rew_mean", "Training reward per day (own training world)"),
+    ("train/policy_gradient_loss", "Policy loss (clipped objective)"),
+    ("train/value_loss", "Value loss (critic's prediction error)"),
+    ("train/entropy_loss", "Entropy loss (− exploration)"),
+    ("train/approx_kl", "Approx. KL (size of each policy update)"),
+    ("train/explained_variance", "Explained variance (critic quality, 1 = perfect)"),
+]
+
+
+def plot_training_diagnostics(progress: pd.DataFrame, agents: list[str], path: Path) -> None:
+    """Training reward and PPO losses over training (mean ± std over seeds), 2 × 3 panels.
+
+    progress: rows of each run's train_progress.csv + columns agent, run. Healthy PPO:
+    reward rises then flattens, value loss falls, explained variance near 1, approx KL
+    small and stable (≈ 0.01–0.03), entropy loss slowly rising (less exploration).
+    """
+    _check_agents(agents)
+    fig, axes = plt.subplots(2, 3, figsize=(13, 6.4), facecolor=SURFACE)
+    for ax, (col, title) in zip(axes.flat, TRAINING_PANELS, strict=True):
+        for agent, color in zip(agents, SERIES_COLORS, strict=False):
+            c = progress[(progress["agent"] == agent)].dropna(subset=[col])
+            s = c.groupby("time/total_timesteps")[col].agg(["mean", "std"])
+            x = s.index.to_numpy() / 1e6
+            ax.fill_between(x, s["mean"] - s["std"], s["mean"] + s["std"], color=color,
+                            alpha=0.15, lw=0)  # fmt: skip
+            ax.plot(x, s["mean"], color=color, lw=1.5, label=agent)
+        _style(ax, title, "Simulator steps (millions)")
+    bottom = _legend(fig, axes.flat[0], agents, "lower right")
+    _save(fig, path, "PPO training diagnostics (mean over seeds, band = ±1 std)", bottom)
