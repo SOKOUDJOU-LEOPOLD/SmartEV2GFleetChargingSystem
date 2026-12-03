@@ -83,7 +83,7 @@
   },
   "seeds": [],
   "git": {
-    "commit": "c6ddef85b427c184d1b83e9a76059369db1d33bc",
+    "commit": "e67742daad089bd1434877f682f4a1ac1c9b7069",
     "branch": "yeshas/docs/p5-deliverable1",
     "dirty": false
   },
@@ -97,16 +97,15 @@
     "pandas": "2.3.3"
   },
   "hardware": {
-    "host": "BOOK-2PPD3DCHRN",
     "os": "Windows-11-10.0.26300-SP0",
     "python": "3.12.0",
     "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
     "cpu_count": 16,
     "gpus": []
   },
-  "start_time": "2026-11-30T20:51:24",
-  "end_time": "2026-11-30T20:51:25",
-  "wall_clock_s": 6.51,
+  "start_time": "2026-12-02T23:21:52",
+  "end_time": "2026-12-02T23:21:56",
+  "wall_clock_s": 12.69,
   "results": {
     "gap_closed_score_pct_at_max_test_p": {
       "light charging need (ADR-0007) / RiskAware p0.1": 33.0,
