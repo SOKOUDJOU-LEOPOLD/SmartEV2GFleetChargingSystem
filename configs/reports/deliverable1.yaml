@@ -1,0 +1,47 @@
+# Deliverable 1 figures and tables (Phase 5), built ONLY from the small CSVs already
+# committed under reports/ (summary.csv + drivers.csv of each report folder), so anyone
+# can rebuild them without the raw results/ folders.
+# Used by: scripts/make_deliverable1.py --config configs/reports/deliverable1.yaml
+
+out_dir: reports/deliverable1
+trusting: PPO-Trusting   # the control agent every difference is measured against
+
+# Train/test heatmaps: rows = training p_early, columns = test p_early.
+# Only the Phase 4 main grid ("light charging need", ADR-0007) trained every p_early,
+# so the heatmaps use it. The real-charging-need runs (ADR-0008) only trained 0 and 0.2.
+heatmap:
+  source: reports/p4-main-grid/lam{lam}
+  lambdas: [200, 500, 1000]
+  rows:                      # agent name in the CSVs -> its training p_early
+    PPO-Trusting: 0.0
+    RiskAware p0.05: 0.05
+    RiskAware p0.1: 0.1
+    RiskAware p0.2: 0.2
+  test_p: [0.0, 0.05, 0.1, 0.2]
+
+# Gap closed vs PPO-Oracle: how much of the PPO-Trusting -> PPO-Oracle distance
+# PPO-RiskAware covers. Oracle was trained at λ 500 only.
+gap_to_oracle:
+  test_p: [0.05, 0.1, 0.2]
+  setups:
+    - setup: light charging need (ADR-0007)
+      source: reports/p4-main-grid/lam500
+      lambda_dep: 500
+      pairs:                 # [RiskAware agent, Oracle agent trained in the same world]
+        - [RiskAware p0.1, Oracle p0.1]
+        - [RiskAware p0.2, Oracle p0.2]
+    - setup: real charging need (ADR-0008)
+      source: reports/p4-arrival/lam500
+      lambda_dep: 500
+      pairs:
+        - [RiskAware p0.2, Oracle p0.2]
+
+# Main results table (proposal §11 metrics), headline setup = real charging need.
+results_table:
+  sources:                   # λ_dep -> report folder holding that λ's 10-seed results
+    200: reports/p5-tradeoff/lam200
+    500: reports/p4-arrival/lam500
+    1000: reports/p4-arrival/lam1000
+    2000: reports/p5-tradeoff/lam2000
+  agents: [PPO-Trusting, RiskAware p0.2, Oracle p0.2]
+  test_p: [0.0, 0.2]
