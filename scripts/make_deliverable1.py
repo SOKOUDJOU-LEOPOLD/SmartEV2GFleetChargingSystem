@@ -16,6 +16,7 @@ drivers.csv (see src/smartev2g/eval/deliverable1.py for why). Writes to `out_dir
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -97,6 +98,11 @@ def main() -> None:
             headline["setup"] + " / " + headline["riskaware"],
             headline["score_gap_closed_pct"].round(1), strict=True)),
     })  # fmt: skip
+    if "reports" in out.resolve().parts:  # committed to git: leave out the machine's name
+        path = out / "run_info.json"  # (same as make_figures.py / make_tradeoff.py)
+        data = json.loads(path.read_text())
+        data.get("hardware", {}).pop("host", None)
+        path.write_text(json.dumps(data, indent=2))
     print(
         f"Wrote {out}/: train_test_heatmaps.png, train_test_grid.csv, gap_to_oracle.csv, "
         "results_table.csv/.md, run_info.json"

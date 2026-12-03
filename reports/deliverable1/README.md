@@ -1,6 +1,6 @@
 # Deliverable 1: does PPO learn to hedge against hidden early departures?
 
-> **Status: DRAFT for review (Yeshas, branch `yeshas/docs/p5-deliverable1`).** Sections 3.1–3.3 come from `scripts/make_deliverable1.py`; 3.4–3.5 summarise the committed Phase 4/5 reports. Leopold reviews before the `v1.0-deliverable1` tag.
+> **Status: reviewed by Yeshas and Leopold (PR #21).** Sections 3.1–3.3 come from `scripts/make_deliverable1.py`; 3.4–3.5 summarise the committed Phase 4/5 reports.
 
 ## 1. Question and hypothesis
 
@@ -8,7 +8,7 @@
 
 **Hypothesis:** PPO-RiskAware (trained with hidden early departures) keeps a larger energy reserve and leaves fewer cars short at unexpected departures than PPO-Trusting (trained assuming announced times are right), at the cost of some profit or V2G flexibility.
 
-**Answer in one line:** yes. Trained with hidden early departures, PPO keeps a charge buffer in the risky part of each stay and roughly halves the share of early leavers who drive off below 70 % (real charging need, 20 % early: 25.7 % → 11.8 % at λ 500), for 1.8 € per day at λ 500 (up to 5.7 € at λ 2000) and a small score cost when nobody leaves early (not significant after correction at λ ≤ 1000; significant at λ 2000). It still does not beat the simple charge-to-target rule when operators want almost no driver short (Section 4).
+**Answer in one line:** yes. Trained with hidden early departures, PPO keeps a charge buffer in the risky part of each stay and roughly halves the share of early leavers who drive off below 70 % (real charging need, 20 % early: 25.7 % → 11.8 % at λ 500), for 1.8 € per day at λ 500 (up to 5.7 € at λ 2000) and a small score cost when nobody leaves early (not significant after correction at λ ≤ 1000; significant at λ 2000). Without help, it does not beat the simple charge-to-target rule when almost no driver may be left short (Section 4).
 
 ## 2. Setup
 
@@ -25,7 +25,7 @@
 ## 3. Results
 
 ### 3.1 Train/test grid (`train_test_heatmaps.png`, `train_test_grid.csv`)
-Light-charging-need setup, the only one where every training p_early was run.
+Light-charging-need setup, the only one where every training p_early was run. Here cars arrive only about 5 points below the 80 % target (74.7 % on average), so scores and differences are smaller than in the real-charging-need setup (Sections 3.2–3.3) and should not be compared with them directly.
 
 Each cell is the difference to PPO-Trusting in the same test world (blue = better); the top row shows PPO-Trusting's own value. Mean over 10 seeds.
 
@@ -79,6 +79,7 @@ Proposal §11 metrics, mean ± 95 % CI over 10 seeds, 50 held-out test days.
 - **The trade-off the proposal asked about (20 % early world):** RiskAware discharges 21–40 kWh/day less to the grid (less V2G flexibility) and pays 1.8–5.7 €/day more, and in exchange cuts the share of early leavers stranded below 70 % by 40–73 % (e.g. 25.7 % → 11.8 % at λ 500).
 - Mean shortfall of early leavers falls by 35–74 % across λ.
 - "All cars at 80 %" is low for everyone at low λ: with a squared penalty a car 1–2 points short costs almost nothing, so even the perfect planner stops just below target (`reports/p4-main-grid/`). This is a property of the reward, not a learning failure.
+- **Transformer overload is small for every agent** (proposal §11 metric; computed by Leopold from the run files, not in the committed summaries). As the reward's overload penalty (0.1 × (kW above the limit)², summed over the day), 20 % early, real charging need, 10 seeds: AFAP-target 0.3, PPO-Trusting 1.2 (λ 500) / 1.7 (λ 1000), RiskAware p0.2 2.0 (λ 500) / 1.1 (λ 1000) points per day, small next to 35–48 €/day of money, so not a deciding factor. (EV2Gym's own `total_transformer_overload` overstates overload while cars are selling; see `rewards/shortfall_reward.py`.)
 
 ### 3.4 Money vs driver protection (from `reports/p5-tradeoff/`)
 Across λ_dep 200–2000, every PPO-Trusting point except its cheapest (λ 200) is beaten on **both** money and protection by some PPO-RiskAware point (Welch t-test, Holm over 32 tests). Example: RiskAware at λ 500 vs Trusting at λ 1000: +3.1 €/day and 8.8 points fewer early leavers below 70 %. Raising the penalty is not a substitute for training with early departures.
@@ -87,12 +88,11 @@ Across λ_dep 200–2000, every PPO-Trusting point except its cheapest (λ 200) 
 RiskAware sells less early in the stay and fills each car sooner, holding about +4 points (λ 500) to +7.5 points (λ 1000) above target in the window where early leavers drive off, while Trusting sits at or below target. PPO-Oracle keeps no buffer: it knows who leaves early, so the buffer is a response to hidden information, not a generally better charging habit.
 
 ## 4. Limitations (must appear in the final report)
-- **A simple rule still wins at high protection levels.** AFAP-target (charge to 80 % at once) is cheaper *and* safer than RiskAware at λ 2000, and PPO loses to it at λ ≥ 1000 in score.
+- **Without help, PPO does not beat the charge-to-target rule when almost no driver may be left short** (Section 3.6 shows a safety layer that does). In score, PPO is about level with AFAP-target at λ 500 (20 % early, real charging need: RiskAware −50.3 ± 2.1 vs −48.4) and loses at λ ≥ 1000; at λ 2000 AFAP-target is both cheaper and safer than RiskAware.
 - **PPO is far from the perfect planner:** about 19–20 points per day below Optimum-real at 0 % early; doubling training to 12M steps gains at most ~1.5 points, so training length is not the bottleneck.
 - Synthetic early-departure rule and one 80 % target for every driver (Phase 6 replaces the rule with ACN-Data).
 - Scores at different λ use different rewards: compare across λ only through money and battery levels.
 - The gap-closed ratios are point estimates from seed means; no CI (per-seed values are only on the training server).
-- Transformer overload (a proposal §11 metric) is not in the committed summaries; the earlier reports describe it as negligible ⟨TODO: confirm with Leopold and add the numbers⟩.
 - Some runs record `git dirty = true`; the uncommitted changes were backward-compatible or sweep settings only (EXPERIMENT_LOG).
 
 ## 5. Reproduce
