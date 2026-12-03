@@ -101,8 +101,19 @@ def _save(fig, path: Path, title: str, bottom: float = 0.0) -> None:
     plt.close(fig)
 
 
-def plot_hedging(prof: pd.DataFrame, agents: list[str], p_early: float, path: Path) -> None:
-    """Battery margin and energy sold over the announced stay (eval/hedging.profile)."""
+def plot_hedging(
+    prof: pd.DataFrame,
+    agents: list[str],
+    p_early: float,
+    path: Path,
+    window: tuple[float, float] = RISK_WINDOW,
+    world: str | None = None,
+) -> None:
+    """Battery margin and energy sold over the announced stay (eval/hedging.profile).
+
+    window: the shaded part of the stay where early leavers drive off (synthetic rule:
+    RISK_WINDOW; ACN-Data: the 10th–90th percentile of real leaving points). world: test
+    world name for the title (default: "<p_early> early departures")."""
     _check_agents(agents)
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), facecolor=SURFACE)
     panels = [
@@ -110,7 +121,7 @@ def plot_hedging(prof: pd.DataFrame, agents: list[str], p_early: float, path: Pa
         ("sold_kwh", "Energy sold per car and step (kWh)"),
     ]
     for ax, (col, title) in zip(axes, panels, strict=True):
-        lo, hi = RISK_WINDOW
+        lo, hi = window
         ax.axvspan(lo, hi, color=GRID, alpha=0.6, lw=0)
         ax.text((lo + hi) / 2, 0.02, "early leavers\ndrive off here",
                 transform=ax.get_xaxis_transform(), ha="center", va="bottom",
@@ -131,9 +142,10 @@ def plot_hedging(prof: pd.DataFrame, agents: list[str], p_early: float, path: Pa
         ax.set_xlim(0, 1.18)
         _direct_labels(ax, ends)
     bottom = _legend(fig, axes[0], agents, "upper left")
+    world = world or f"{p_early:.0%} early departures"
     title = (
-        f"How agents manage a car's battery over its stay (test world: {p_early:.0%} early "
-        "departures; mean over seeds, band = ±1 std)"
+        f"How agents manage a car's battery over its stay (test world: {world}; "
+        "mean over seeds, band = ±1 std)"
     )
     _save(fig, path, title, bottom)
 

@@ -16,6 +16,10 @@ Usage:
 
 Saved in results/<run_id>/: <split>_p<p>_episodes.csv, <split>_p<p>_evs.csv,
 <split>_summary.csv (one row per policy and world) and run_info.json; also wandb.
+
+Real departures (Phase 6, ADR-0009): --acn-scale 0.5 1 adds worlds where early departures
+follow ACN-Data (files <split>_acn<s>_*.csv; summary rows have test_acn_scale instead of
+test_p_early). `--p-early` with no values runs only those.
 """
 
 from __future__ import annotations
@@ -28,7 +32,12 @@ import yaml
 
 from smartev2g.agents.baselines import AFAPToTargetPolicy
 from smartev2g.agents.train import apply_settings, env_kwargs, load_config
-from smartev2g.eval.evaluate import evaluate_policy, scenario_seeds, world_config
+from smartev2g.eval.evaluate import (
+    acn_world_config,
+    evaluate_policy,
+    scenario_seeds,
+    world_config,
+)
 from smartev2g.eval.optimum import PerfectPlanPolicy
 from smartev2g.utils.logging import init_wandb
 from smartev2g.utils.run_info import RESULTS_DIR, RunInfo, make_run_dir, make_run_id
@@ -52,7 +61,9 @@ SUMMARY_COLUMNS = [
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--config", required=True, help="experiment config (env, reward, λ)")
-    p.add_argument("--p-early", type=float, nargs="+", default=[0.0, 0.05, 0.1, 0.2])
+    p.add_argument("--p-early", type=float, nargs="*", default=[0.0, 0.05, 0.1, 0.2])
+    p.add_argument("--acn-scale", type=float, nargs="*", default=[],
+                   help="also ACN-Data worlds at these p_scale values (ADR-0009)")  # fmt: skip
     p.add_argument("--split", choices=["validation", "test"], default="test")
     p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     p.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
@@ -71,13 +82,21 @@ def main() -> None:
     tag = f"lamdep{lam['lambda_dep']:g}"
     if cfg["env"].get("arrival_rule"):  # ADR-0008: keep apart from the "ev2gym" references
         tag += f"-arrival{cfg['env']['arrival_rule']}"
+    if args.acn_scale and not args.p_early:  # real-departure worlds only (Phase 6)
+        tag += "-acn"
     run_dir = make_run_dir(make_run_id(f"optimum-{args.split}-{tag}"), root=args.results_dir)
     info = RunInfo(run_dir, "scripts/evaluate_optimum.py", args.config, seeds, vars(args))
     info.data["resolved_config"] = cfg
 
+    worlds = [(world_config(cfg, p), f"{args.split}_p{p:g}", {"test_p_early": p})
+              for p in args.p_early]  # fmt: skip
+    worlds += [(acn_world_config(cfg, s), f"{args.split}_acn{s:g}", {"test_acn_scale": s})
+               for s in args.acn_scale]  # fmt: skip
+    if not worlds:
+        p.error("nothing to evaluate: give --p-early and/or --acn-scale values")
     rows, tables = [], {}
-    for p_early in args.p_early:
-        kwargs = env_kwargs(world_config(cfg, p_early))
+    for world, name, label in worlds:
+        kwargs = env_kwargs(world)
         episodes, cars = [], []
         policies = [
             AFAPToTargetPolicy(),
@@ -91,7 +110,6 @@ def main() -> None:
             ep["predicted_return"] = [d["return"] for d in predicted] if predicted else float("nan")
             episodes.append(ep)
             cars.append(ev)
-        name = f"{args.split}_p{p_early:g}"
         episodes_df = pd.concat(episodes, ignore_index=True)
         episodes_df.to_csv(run_dir / f"{name}_episodes.csv", index=False)
         pd.concat(cars, ignore_index=True).to_csv(run_dir / f"{name}_evs.csv", index=False)
@@ -100,7 +118,7 @@ def main() -> None:
             rows.append(
                 {
                     "policy": policy_name,
-                    "test_p_early": p_early,
+                    **label,
                     "lambda_dep": lam["lambda_dep"],
                     **ep[SUMMARY_COLUMNS].mean().to_dict(),
                 }

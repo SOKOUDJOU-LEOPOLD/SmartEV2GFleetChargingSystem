@@ -160,3 +160,13 @@ def world_config(cfg: dict, p_early: float) -> dict:
         "cut_max": base.get("cut_max", 0.5),
     }
     return world
+
+
+def acn_world_config(cfg: dict, p_scale: float, by_hour: bool = True) -> dict:
+    """The run's config with REAL early departures fitted to ACN-Data (Phase 6, ADR-0009).
+
+    p_scale 1 = as often as real drivers (~33 %, by plug-in hour); 0.5 = half as often,
+    with the same real spread of cut sizes."""
+    world = copy.deepcopy(cfg)
+    world["env"]["departures"] = {"model": "acn", "by_hour": by_hour, "p_scale": p_scale}
+    return world

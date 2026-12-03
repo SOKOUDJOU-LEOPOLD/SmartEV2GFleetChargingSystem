@@ -2,20 +2,20 @@
 
 **Goal:** replace the made-up early-departure distribution with one estimated from real data.
 
-**Status:** ⚪ Blocked by the Deliverable 1 gate
+**Status:** ✅ Done (Yeshas, 2026-12-02): data, analysis, `ACNDepartureModel` ([ADR-0009](../decisions/ADR-0009-acn-departure-model.md)) and the 40-run comparison on real departures (TAMU HPRC; [`reports/p6-acn/`](../../reports/p6-acn/README.md), [`reports/p6-acn-results/`](../../reports/p6-acn-results/)). Started before the Deliverable 1 gate by agreement with Leopold.
 
 ## Branch
 `<name>/feat/p6-acn-data`
 
 ## Tasks
-- [ ] Get a free ACN-Data API token (https://ev.caltech.edu/dataset); store it in `.env` (never committed)
-- [ ] `scripts/download_acn.py` → raw data in `data/acn/` (gitignored); document in `data/README.md`
-- [ ] Clean sessions with user-requested departure; compute `ΔT = T_requested − T_actual`
-- [ ] Estimate: overall early-departure probability, distribution of Δ, `p_early(t)` by hour of day, day-to-day variation of the early-departure rate
-- [ ] `ACNDepartureModel` in `departure_models.py` (same interface as synthetic)
-- [ ] Map ACN time scale to EV2Gym timesteps; document in an ADR
-- [ ] Re-run key Phase 4 comparison (PPO-Trusting vs PPO-RiskAware vs Oracle) with the empirical model
-- [ ] Figures: empirical ΔT histogram, p_early(t) curve
+- [x] Get a free ACN-Data API token (https://ev.caltech.edu/dataset); store it in `.env` (never committed)
+- [x] `scripts/download_acn.py` → raw data in `data/acn/` (gitignored); document in `data/README.md` (66,745 sessions, fetched month by month: deep pages time out on the server)
+- [x] Clean sessions with user-requested departure; compute `ΔT = T_requested − T_actual` (`src/smartev2g/data/acn.py`; 45,480 weekday sessions)
+- [x] Estimate: overall early-departure probability, distribution of Δ, `p_early(t)` by hour of day, day-to-day variation of the early-departure rate (`scripts/analyze_acn.py`: p_early 0.33, median cut 0.36, 22–28 % morning vs 49–56 % afternoon arrivals)
+- [x] `ACNDepartureModel` in `departure_models.py` (same interface as synthetic; `env.departures: {model: acn}`)
+- [x] Map ACN time scale to EV2Gym timesteps; document in an ADR (ADR-0009)
+- [x] Re-run key Phase 4 comparison (PPO-Trusting vs PPO-RiskAware vs Oracle) with the empirical model (40 runs on HPRC, `configs/sweeps/p6_acn.yaml`; RiskAware-ACN +12.9/day over synthetic-trained RiskAware on real departures, 10/10 seeds)
+- [x] Figures: empirical ΔT histogram, p_early(t) curve (`reports/p6-acn/departures.png`, `by_hour.png`)
 
 ## Exit criteria
 - Empirical model integrated and tested; key comparison reproduced.

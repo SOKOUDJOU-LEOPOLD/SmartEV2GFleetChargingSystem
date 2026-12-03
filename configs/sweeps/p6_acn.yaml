@@ -1,0 +1,49 @@
+# Phase 6 (ADR-0009): does training with hidden early departures still pay off when the
+# departures follow REAL drivers (ACN-Data)? Real charging need setup
+# (configs/experiments/p4_arrival.yaml, ADR-0008), λ_dep 500, 4 agents × 10 seeds = 40 runs
+# (~1–2 h each, 6M steps). All four agents are trained here, on the same machine and code,
+# so the comparison does not depend on run folders from another machine:
+#   - PPO-Trusting:        no early departures in training (the control)
+#   - PPO-RiskAware p0.2:  the Deliverable 1 agent, trained on the SYNTHETIC rule;
+#                          tested on real behaviour = does the synthetic training transfer?
+#   - PPO-RiskAware-ACN:   trained on real ACN departures (by plug-in hour)
+#   - PPO-Oracle-ACN:      real ACN departures, sees the real departure times (upper bound)
+# Every run is tested in the synthetic worlds (comparable with reports/p4-arrival/) AND in
+# ACN worlds at half and full real frequency (results/<run>/eval_acn/).
+# Figures and tables: scripts/make_p6_report.py.
+#
+# (Alternative without retraining: the existing p4-arrival λ 500 Trusting / RiskAware p0.2
+# runs can be tested in the ACN worlds only, on the machine that has them:
+#   .venv/bin/python scripts/evaluate_model.py --run <run> --p-early --acn-scale 0.5 1 --trajectories
+# which writes only <run>/eval_acn/.)
+#
+# On the training server:
+#   setsid nohup .venv/bin/python scripts/sweep.py configs/sweeps/p6_acn.yaml \
+#       > results/logs/p6-acn.log 2>&1 < /dev/null &
+# On TAMU HPRC (Slurm job array, one job per array task): see scripts/hprc/README.md.
+
+name: p6-acn
+config: configs/experiments/p4_arrival.yaml
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+max_parallel: 20
+cleanup_wandb: true
+evaluate:
+  p_early: [0, 0.05, 0.1, 0.2]
+  acn_scale: [0.5, 1.0]
+  trajectories: true
+
+grid:
+  lambda:
+    - {label: lam500, set: {env.reward_kwargs.lambda_dep: 500.0}}
+  agent:
+    - {label: trusting, set: {agent: PPO-Trusting, env.departures: null}}
+    - label: riskaware-p0.2
+      set: {agent: PPO-RiskAware, env.departures: {p_early: 0.2, cut_min: 0.1, cut_max: 0.5}}
+    - label: riskaware-acn
+      set: {agent: PPO-RiskAware, env.departures: {model: acn, by_hour: true, p_scale: 1.0}}
+    - label: oracle-acn
+      set:
+        agent: PPO-Oracle
+        env.state_function: V2G_profit_max_laxity_dayahead_oracle
+        env.departures: {model: acn, by_hour: true, p_scale: 1.0}
+        pretrain.expert: optimum-real

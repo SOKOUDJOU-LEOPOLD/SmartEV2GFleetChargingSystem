@@ -111,3 +111,73 @@ def test_sweep_runs_trains_and_evaluates(tmp_path, monkeypatch):
     before = sorted(p.name for p in results.iterdir())
     sweep.drive(str(path), results, dry_run=False)
     assert sorted(p.name for p in results.iterdir()) == before
+
+
+def test_acn_results_missing_means_evaluate_again(tmp_path):
+    """With acn_scale in the sweep, a run is only done once eval_acn/ exists too."""
+    spec = sweep.load_sweep(tiny_setup(tmp_path))
+    spec["evaluate"]["acn_scale"] = [1.0]
+    job = sweep.expand(spec)[0]
+    run = tmp_path / "results" / f"20990101-000000_{sweep.run_name(spec, job)}"
+    (run / "eval").mkdir(parents=True)
+    (run / "run_info.json").write_text("{}")
+    (run / "eval" / "test_summary.csv").write_text("x")
+    assert sweep.job_state(spec, job, tmp_path / "results", None)[0] == "evaluate"
+    (run / "eval_acn").mkdir()
+    (run / "eval_acn" / "test_acn_summary.csv").write_text("x")
+    assert sweep.job_state(spec, job, tmp_path / "results", None)[0] == "done"
+
+
+def test_list_jobs_gives_one_line_per_job(tmp_path):
+    """--list-jobs is what the HPRC job array reads (index i = line i + 1)."""
+    import subprocess
+    import sys
+
+    path = tiny_setup(tmp_path)
+    out = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "sweep.py"), str(path), "--list-jobs"],
+        capture_output=True, text=True, check=True, cwd=REPO_ROOT,
+    ).stdout.split("\n")  # fmt: skip
+    assert [line for line in out if line] == ["trusting 0", "riskaware 0"]
+
+
+def test_acn_job_trains_and_tests_on_real_departures(tmp_path, monkeypatch):
+    """The exact HPRC path, end to end: `sweep.py --job` trains a tiny RiskAware-ACN and
+    Oracle-ACN agent on ACN departures, then tests them in a synthetic and an ACN world."""
+    import subprocess
+    import sys
+
+    monkeypatch.setenv("WANDB_MODE", "disabled")
+    path = tiny_setup(tmp_path)
+    spec = yaml.safe_load(path.read_text())
+    acn = {"model": "acn", "by_hour": True, "p_scale": 1.0}
+    spec["evaluate"] = {"p_early": [0.0], "acn_scale": [1.0]}
+    spec["grid"] = {
+        "agent": [
+            {"label": "riskaware-acn", "set": {"agent": "PPO-RiskAware", "env.departures": acn}},
+            {
+                "label": "oracle-acn",
+                "set": {
+                    "agent": "PPO-Oracle",
+                    "env.state_function": "V2G_profit_max_laxity_dayahead_oracle",
+                    "env.departures": acn,
+                },
+            },
+        ]
+    }
+    path.write_text(yaml.safe_dump(spec))
+    results = tmp_path / "results"
+    script = str(REPO_ROOT / "scripts" / "sweep.py")
+    base = [sys.executable, script, str(path), "--results-dir", str(results)]
+    subprocess.run([*base, "--prepare-only"], check=True, cwd=REPO_ROOT)
+    for variant in ("riskaware-acn", "oracle-acn"):
+        subprocess.run([*base, "--job", variant, "0"], check=True, cwd=REPO_ROOT)
+        run = sweep.find_run(results, f"tiny-{variant}_s0")
+        synthetic = pd.read_csv(run / "eval" / "test_summary.csv")
+        real = pd.read_csv(run / "eval_acn" / "test_acn_summary.csv")
+        assert list(synthetic["test_p_early"]) == [0.0]
+        assert list(real["test_acn_scale"]) == [1.0]
+        assert set(real["train_departures"]) == {"acn"}  # not mislabelled as "p_early 0"
+        assert (run / "eval_acn" / "test_acn1_evs.csv").exists()
+        assert sweep.job_state(sweep.load_sweep(path), sweep.expand(sweep.load_sweep(path))[0],
+                               results, None)[0] in ("done",)  # fmt: skip
