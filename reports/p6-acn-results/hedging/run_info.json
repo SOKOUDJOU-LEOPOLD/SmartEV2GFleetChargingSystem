@@ -99,9 +99,9 @@
   },
   "seeds": [],
   "git": {
-    "commit": "4eb44004acccbbc6fcc4109c535d74cc709dac58",
+    "commit": "cad6f7dcc7314ab902f06facaf3b68a344657e00",
     "branch": "yeshas/feat/p6-acn-data",
-    "dirty": true
+    "dirty": false
   },
   "packages": {
     "ev2gym": "2.0.0",
@@ -113,16 +113,15 @@
     "pandas": "2.3.3"
   },
   "hardware": {
-    "host": "BOOK-2PPD3DCHRN",
     "os": "Windows-11-10.0.26300-SP0",
     "python": "3.12.0",
     "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
     "cpu_count": 16,
     "gpus": []
   },
-  "start_time": "2026-12-02T18:59:36",
-  "end_time": "2026-12-02T18:59:43",
-  "wall_clock_s": 10.47,
+  "start_time": "2026-12-02T23:23:39",
+  "end_time": "2026-12-02T23:23:45",
+  "wall_clock_s": 9.06,
   "results": {
     "synthetic_p0.2": {
       "window": [
