@@ -74,9 +74,42 @@ The main Deliverable 1 result holds on new training runs and different hardware.
 5. **In the synthetic 20 % world** RiskAware-ACN and RiskAware p0.2 score the same (−0.5 ± 1.7, not significant), but RiskAware-ACN strands fewer early leavers (6.7 % vs 11.9 %) for 3.6 €/day more: it is the more conservative agent.
 6. **Room left:** Oracle-ACN strands only 7.3 % and pays 2.3 €/day less than RiskAware-ACN (−35.0 vs −37.3). Knowing the real departure times is still worth about 13 points per day over RiskAware-ACN.
 
-**Answer:** yes. Training with hidden early departures still protects drivers when departures follow real behaviour, even if the agent was trained on the synthetic rule, and training on real behaviour protects them clearly better (+12.9 points per day, 23 % → 15 % stranded early leavers), at the price of about 4 € per day and less V2G.
+**Answer:** yes, among the learning agents. Training with hidden early departures still protects drivers when departures follow real behaviour, even if the agent was trained on the synthetic rule, and training on real behaviour protects them clearly better (+12.9 points per day, 23 % → 15 % stranded early leavers), at the price of about 4 € per day and less V2G. **But the simple charge-to-target rule scores better than every PPO agent that cannot see real departures** (Section 4.3).
 
 `comparison.png` shows score and stranded early leavers for every agent in every test world.
+
+### 4.3 Against the simple rule and the perfect plans (`references.csv`, `results.md`)
+Non-learning references on the same 50 test days (`scripts/evaluate_optimum.py --acn-scale 0.5 1`, one deterministic run each): AFAP-target (charge every car to 80 % at once, never sell), Optimum-announced (perfect plan with all prices, trusting announced departures) and Optimum-real (perfect plan that also knows the real departures). In the synthetic worlds they match Deliverable 1 (AFAP-target −48.4 and Optimum-real −25.8 at 20 % early).
+
+| Real departures (full rate) | Score per day | Money (€/day) | Early leavers below 70 % |
+|---|---|---|---|
+| AFAP-target (rule) | **−52.1** | −47.1 | **4.9 %** |
+| PPO-RiskAware-ACN | −60.7 ± 1.3 | **−37.3** | 14.8 % |
+| PPO-Oracle-ACN | −47.7 ± 1.1 | −35.0 | 7.3 % |
+| Optimum-announced (perfect prices, trusts departures) | −106.0 | −23.2 | 32.4 % |
+| Optimum-real (perfect prices and departures) | −31.1 | −24.1 | 4.9 % |
+
+- **The simple rule scores better than RiskAware-ACN on real departures** (−52.1 vs −60.7), as in Deliverable 1 at high protection levels. RiskAware-ACN is about **10 € per day cheaper**, but strands three times as many early leavers (14.8 % vs 4.9 %); at λ_dep 500 the reward values that protection more than the money. An operator who mostly wants cheap charging would still prefer RiskAware-ACN; one who wants almost nobody stranded should charge cars at once.
+- **4.9 % is a physical floor:** even the perfect plan that knows every departure strands 4.9 %, because some real drivers leave too soon after plugging in to reach 70 % at full power. The rule reaches that floor.
+- **Knowing departures matters more than knowing prices.** The perfect plan that trusts announced departures does as badly as PPO-Trusting (−106.0 vs −103.1, 32 % stranded), and PPO-Oracle-ACN, which sees real departures, is the only learning agent that beats the rule (−47.7).
+- **PPO is still far from the best possible:** Optimum-real is both cheaper (−24.1 €/day) and safer (4.9 %) than every agent, so the remaining gap is in the learning, not in what the information allows (Deliverable 1 reached the same conclusion).
+
+### 4.4 How it hedges on real departures (`hedging/`, `scripts/analyze_p6_hedging.py`)
+Same analysis as Deliverable 1 (`eval/hedging.py`): every car is put on one clock (0 = plug-in, 1 = announced departure) and we follow its battery level above the 80 % target. In the real-departure world, 80 % of early leavers drive off between 0.17 and 0.92 of their announced stay (10th–90th percentile of the real cuts), much earlier than the synthetic rule's 0.5–0.9.
+
+| Real departures (full rate) | Seeds that bring the average car to its target | …at this share of the stay | Peak buffer above target |
+|---|---|---|---|
+| PPO-Trusting | 2 / 10 | (late, ≈ 0.7) | −0.5 points |
+| PPO-RiskAware p0.2 | 10 / 10 | 0.57 | +4.7 points (at 0.71) |
+| **PPO-RiskAware-ACN** | **10 / 10** | **0.39** | **+8.5 points** (at 0.66) |
+| PPO-Oracle-ACN | 1 / 10 | (late, ≈ 0.75) | −0.9 points |
+
+- **RiskAware-ACN hedges earlier and harder.** It fills cars about 0.2 of a stay sooner than the synthetic-trained agent and keeps almost twice the buffer. It also sells much less at the start of the stay (0.32 kWh per car-step in the first tenth, vs 0.77 for RiskAware p0.2 and 1.30 for Trusting) and more near the end, once the risk has passed (`hedging_acn1.png`).
+- **This matches the data:** real early leavers can leave very early (a third before half the announced stay), so the risk starts sooner than under the synthetic rule.
+- **The Oracle keeps no buffer**, like Trusting: it knows who leaves early. As in Deliverable 1, this shows the buffer is a response to hidden risk, not a generally better charging habit.
+- The profiles are the same in the synthetic and the real test world (`hedging_synthetic_p0.2.png`): the agents cannot see which world they are in, so the buffer is a learned habit, not a reaction.
+
+**Time of day (`by_arrival_paired.csv`): not learned.** Real afternoon arrivals leave early about twice as often as morning arrivals, and the model reproduces that, so a time-aware agent should keep a bigger buffer for afternoon cars. It does not. In the middle of the stay (0.3–0.7), RiskAware-ACN keeps +19.4 points more than Trusting for morning arrivals but only +8.0 for afternoon arrivals (afternoon − morning: −11.4 ± 1.8, 0/10 seeds). RiskAware p0.2, which never saw time-of-day risk, shows the same direction (−7.2 ± 2.0), so the difference comes from the afternoon cars themselves (other stays and prices), not from learned time-of-day risk. Afternoon arrivals are also uncommon in the simulator (13 % of the test cars, vs 65 % arriving 05:00–09:59), so there was less to learn from. Using the clock to hedge where the risk really is remains open (Phase 7, condition A).
 
 ## 5. Caveats
 - ACN sites are campus and workplace chargers, not a fleet depot; drivers' requested times are what they typed into an app.
@@ -99,4 +132,5 @@ The main Deliverable 1 result holds on new training runs and different hardware.
 | `cut_fraction.csv` | quantiles of the cut fraction of early leavers |
 | `departures.png` | how early or late drivers leave; real cut distribution vs the synthetic rule |
 | `run_info.json` | code version and settings of the analysis |
-| `../p6-acn-results/` | the experiment (Section 4): `results.md`, `summary.csv`, `paired.csv`, `gap_to_oracle.csv`, `per_run.csv`, `comparison.png` |
+| `../p6-acn-results/` | the experiment (Section 4): `results.md`, `summary.csv`, `paired.csv`, `gap_to_oracle.csv`, `per_run.csv`, `comparison.png`, `references.csv` (AFAP-target and perfect plans) |
+| `../p6-acn-results/hedging/` | hedging on real departures (Section 4.4): `profile_*.csv`, `hedging_*.png`, `at_target.csv`, `by_arrival.csv`, `by_arrival_paired.csv` |

@@ -1,0 +1,140 @@
+{
+  "run_id": "hedging",
+  "script": "scripts/analyze_p6_hedging.py",
+  "args": {
+    "groups": {
+      "PPO-Trusting": [
+        "20261202-163206_p4-arrival-lam500-trusting_s1",
+        "20261202-163206_p4-arrival-lam500-trusting_s2",
+        "20261202-163206_p4-arrival-lam500-trusting_s3",
+        "20261202-163206_p4-arrival-lam500-trusting_s4",
+        "20261202-163206_p4-arrival-lam500-trusting_s5",
+        "20261202-163206_p4-arrival-lam500-trusting_s6",
+        "20261202-163206_p4-arrival-lam500-trusting_s7",
+        "20261202-163206_p4-arrival-lam500-trusting_s8",
+        "20261202-163206_p4-arrival-lam500-trusting_s9",
+        "20261202-163218_p4-arrival-lam500-trusting_s0"
+      ],
+      "RiskAware p0.2": [
+        "20261202-163206_p4-arrival-lam500-riskaware-p0.2_s0",
+        "20261202-163206_p4-arrival-lam500-riskaware-p0.2_s3",
+        "20261202-163206_p4-arrival-lam500-riskaware-p0.2_s4",
+        "20261202-163206_p4-arrival-lam500-riskaware-p0.2_s6",
+        "20261202-163206_p4-arrival-lam500-riskaware-p0.2_s7",
+        "20261202-163206_p4-arrival-lam500-riskaware-p0.2_s8",
+        "20261202-163206_p4-arrival-lam500-riskaware-p0.2_s9",
+        "20261202-163220_p4-arrival-lam500-riskaware-p0.2_s2",
+        "20261202-163225_p4-arrival-lam500-riskaware-p0.2_s5",
+        "20261202-163229_p4-arrival-lam500-riskaware-p0.2_s1"
+      ],
+      "RiskAware-ACN": [
+        "20261202-163206_p4-arrival-lam500-riskaware-acn_s0",
+        "20261202-163206_p4-arrival-lam500-riskaware-acn_s1",
+        "20261202-163206_p4-arrival-lam500-riskaware-acn_s4",
+        "20261202-163206_p4-arrival-lam500-riskaware-acn_s6",
+        "20261202-163206_p4-arrival-lam500-riskaware-acn_s7",
+        "20261202-163206_p4-arrival-lam500-riskaware-acn_s8",
+        "20261202-163206_p4-arrival-lam500-riskaware-acn_s9",
+        "20261202-163212_p4-arrival-lam500-riskaware-acn_s3",
+        "20261202-163229_p4-arrival-lam500-riskaware-acn_s2",
+        "20261202-163233_p4-arrival-lam500-riskaware-acn_s5"
+      ],
+      "Oracle-ACN": [
+        "20261202-163142_p4-arrival-lam500-oracle-acn_s0",
+        "20261202-163142_p4-arrival-lam500-oracle-acn_s1",
+        "20261202-163142_p4-arrival-lam500-oracle-acn_s2",
+        "20261202-163142_p4-arrival-lam500-oracle-acn_s3",
+        "20261202-163206_p4-arrival-lam500-oracle-acn_s4",
+        "20261202-163206_p4-arrival-lam500-oracle-acn_s5",
+        "20261202-163206_p4-arrival-lam500-oracle-acn_s6",
+        "20261202-163206_p4-arrival-lam500-oracle-acn_s8",
+        "20261202-163206_p4-arrival-lam500-oracle-acn_s9",
+        "20261202-163209_p4-arrival-lam500-oracle-acn_s7"
+      ]
+    }
+  },
+  "config_path": "configs/reports/p6_hedging.yaml",
+  "config": {
+    "out_dir": "reports/p6-acn-results/hedging",
+    "env_config": "configs/env/v2g_profitmax_20port.yaml",
+    "acn_fit": "configs/departures/acn_fitted.yaml",
+    "worlds": [
+      {
+        "name": "synthetic 20 % early",
+        "slug": "synthetic_p0.2",
+        "folder": "eval",
+        "tag": "test_p0.2",
+        "window": [
+          0.5,
+          0.9
+        ]
+      },
+      {
+        "name": "real ACN departures (full rate)",
+        "slug": "acn1",
+        "folder": "eval_acn",
+        "tag": "test_acn1",
+        "window": "acn"
+      }
+    ],
+    "window_quantiles": [
+      0.1,
+      0.9
+    ],
+    "arrival_world": "acn1",
+    "arrival_groups": {
+      "morning 05-09": [
+        5,
+        10
+      ],
+      "afternoon 14-18": [
+        14,
+        19
+      ]
+    },
+    "mid_stay": [
+      0.3,
+      0.7
+    ]
+  },
+  "seeds": [],
+  "git": {
+    "commit": "4eb44004acccbbc6fcc4109c535d74cc709dac58",
+    "branch": "yeshas/feat/p6-acn-data",
+    "dirty": true
+  },
+  "packages": {
+    "ev2gym": "2.0.0",
+    "gymnasium": "1.4.0",
+    "stable-baselines3": "2.9.2",
+    "sb3-contrib": "2.9.2",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.4.6",
+    "pandas": "2.3.3"
+  },
+  "hardware": {
+    "host": "BOOK-2PPD3DCHRN",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "gpus": []
+  },
+  "start_time": "2026-12-02T18:59:36",
+  "end_time": "2026-12-02T18:59:43",
+  "wall_clock_s": 10.47,
+  "results": {
+    "synthetic_p0.2": {
+      "window": [
+        0.5,
+        0.9
+      ]
+    },
+    "acn1": {
+      "window": [
+        0.17,
+        0.92
+      ]
+    }
+  }
+}

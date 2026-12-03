@@ -6,6 +6,9 @@
 | RiskAware p0.2 | -45.3 ± 1.0 | -34.9 ± 0.7 | 184 ± 5 | — |
 | RiskAware-ACN | -47.3 ± 0.7 | -37.2 ± 0.7 | 164 ± 5 | — |
 | Oracle-ACN | -45.0 ± 2.0 | -35.2 ± 1.2 | 205 ± 6 | — |
+| AFAP-target (reference) | -48.2 | -47.9 | 0 | — |
+| Optimum-announced (reference) | -24.0 | -21.8 | 320 | — |
+| Optimum-real (reference) | -24.0 | -21.8 | 320 | — |
 
 **Test world: synthetic 5%**
 
@@ -33,6 +36,9 @@
 | RiskAware p0.2 | -50.0 ± 1.0 | -35.3 ± 0.7 | 167 ± 5 | 11.9 ± 1.9 |
 | RiskAware-ACN | -50.5 ± 0.9 | -38.9 ± 0.8 | 144 ± 4 | 6.7 ± 1.9 |
 | Oracle-ACN | -43.6 ± 1.2 | -35.2 ± 1.2 | 192 ± 6 | 2.7 ± 0.8 |
+| AFAP-target (reference) | -48.4 | -47.9 | 0 | 0.6 |
+| Optimum-announced (reference) | -49.3 | -25.5 | 289 | 21.7 |
+| Optimum-real (reference) | -25.8 | -23.5 | 300 | 0.6 |
 
 **Test world: ACN 0.5×**
 
@@ -42,6 +48,9 @@
 | RiskAware p0.2 | -56.0 ± 1.3 | -34.4 ± 0.7 | 170 ± 5 | 22.4 ± 2.1 |
 | RiskAware-ACN | -53.2 ± 0.9 | -37.4 ± 0.6 | 148 ± 4 | 14.1 ± 1.3 |
 | Oracle-ACN | -45.1 ± 1.1 | -35.0 ± 1.2 | 191 ± 6 | 6.9 ± 1.5 |
+| AFAP-target (reference) | -49.9 | -47.6 | 0 | 4.5 |
+| Optimum-announced (reference) | -64.9 | -23.2 | 294 | 33.1 |
+| Optimum-real (reference) | -27.2 | -23.1 | 296 | 4.5 |
 
 **Test world: ACN 1×**
 
@@ -51,3 +60,6 @@
 | RiskAware p0.2 | -73.6 ± 2.9 | -33.3 ± 0.5 | 159 ± 4 | 23.1 ± 1.3 |
 | RiskAware-ACN | -60.7 ± 1.3 | -37.3 ± 0.8 | 136 ± 3 | 14.8 ± 0.9 |
 | Oracle-ACN | -47.7 ± 1.1 | -35.0 ± 1.1 | 180 ± 6 | 7.3 ± 1.0 |
+| AFAP-target (reference) | -52.1 | -47.1 | 0 | 4.9 |
+| Optimum-announced (reference) | -106.0 | -23.2 | 273 | 32.4 |
+| Optimum-real (reference) | -31.1 | -24.1 | 278 | 4.9 |

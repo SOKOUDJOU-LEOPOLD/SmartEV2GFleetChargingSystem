@@ -122,7 +122,7 @@
   },
   "seeds": [],
   "git": {
-    "commit": "2ff2dc708f5b4cef41111ebeffa18b21161976dc",
+    "commit": "4eb44004acccbbc6fcc4109c535d74cc709dac58",
     "branch": "yeshas/feat/p6-acn-data",
     "dirty": true
   },
@@ -143,9 +143,9 @@
     "cpu_count": 16,
     "gpus": []
   },
-  "start_time": "2026-12-02T18:37:19",
-  "end_time": "2026-12-02T18:37:20",
-  "wall_clock_s": 4.24,
+  "start_time": "2026-12-02T19:18:04",
+  "end_time": "2026-12-02T19:18:19",
+  "wall_clock_s": 23.77,
   "results": {
     "n_runs": 40,
     "worlds": [

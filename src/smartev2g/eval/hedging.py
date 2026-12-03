@@ -27,9 +27,15 @@ N_BINS = 10
 
 def load_trajectories(run_dirs: list[Path], p_early: float, split: str = "test") -> pd.DataFrame:
     """Trajectories of several trained agents in one test world, with a `run` column."""
+    return load_world_trajectories(run_dirs, "eval", f"{split}_p{p_early:g}")
+
+
+def load_world_trajectories(run_dirs: list[Path], folder: str, tag: str) -> pd.DataFrame:
+    """Same for any test world: <run>/<folder>/<tag>_trajectories.csv.gz, e.g. folder
+    "eval_acn", tag "test_acn1" for real ACN departures (Phase 6)."""
     frames = []
     for run in run_dirs:
-        path = Path(run) / "eval" / f"{split}_p{p_early:g}_trajectories.csv.gz"
+        path = Path(run) / folder / f"{tag}_trajectories.csv.gz"
         if not path.exists():
             raise FileNotFoundError(f"{path} (run evaluate_model.py --trajectories first)")
         df = pd.read_csv(path)
@@ -90,3 +96,42 @@ def over_seeds(per_run: pd.DataFrame, by: list[str] | None = None) -> pd.DataFra
     if by:
         return per_run.groupby(by)[numeric].agg(["mean", "std"])
     return per_run[numeric].agg(["mean", "std"])
+
+
+def first_at_target(prof: pd.DataFrame) -> pd.DataFrame:
+    """Per run: the first stay-fraction bin where the mean battery reaches the target
+    (margin ≥ 0), i.e. how early in the stay the agent fills cars. NaN = never."""
+    rows = []
+    for run, g in prof.sort_values("stay_bin").groupby("run"):
+        reached = g.loc[g["margin"] >= 0, "stay_bin"]
+        peak = g.loc[g["margin"].idxmax()]
+        rows.append({"run": run, "first_at_target": float(reached.iloc[0]) if len(reached)
+                     else float("nan"), "peak_margin": float(peak["margin"]),
+                     "peak_at": float(peak["stay_bin"])})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def margin_by_arrival(
+    traj: pd.DataFrame,
+    groups: dict[str, tuple[int, int]],
+    stay_window: tuple[float, float],
+    start_minute: int,
+    step_minutes: int,
+) -> pd.DataFrame:
+    """Per run and arrival group: mean margin inside `stay_window` of the stay.
+
+    groups: name -> [first hour, last hour + 1) of the car's plug-in clock time, e.g.
+    {"morning": (5, 10), "afternoon": (14, 19)}. Steps become clock hours with the episode
+    start and step length (EV2Gym config), as in ACNDepartureModel. Used to check whether
+    an agent hedges more for arrivals whose real early-leave rate is higher (Phase 6).
+    """
+    hour = ((start_minute + traj["arrival_step"] * step_minutes) // 60) % 24
+    lo, hi = stay_window
+    inside = (traj["stay_fraction"] >= lo) & (traj["stay_fraction"] < hi)
+    rows = []
+    for name, (h0, h1) in groups.items():
+        sel = traj[inside & (hour >= h0) & (hour < h1)]
+        for run, g in sel.groupby("run"):
+            rows.append({"run": run, "group": name, "margin": float(g["margin"].mean()),
+                         "car_steps": len(g)})  # fmt: skip
+    return pd.DataFrame(rows)

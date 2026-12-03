@@ -89,3 +89,42 @@ def test_p6_report_end_to_end(tmp_path: Path) -> None:
         100 / 3
     )
     assert "Oracle-ACN" not in gaps.index.get_level_values("agent")
+
+
+def test_references_from_evaluate_optimum(tmp_path: Path) -> None:
+    """--optimum: AFAP-target / perfect plans read from an evaluate_optimum.py folder,
+    in both a synthetic and an ACN world, with early leavers below 70 % from the car files."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "p6r", REPO_ROOT / "scripts" / "make_p6_report.py"
+    )
+    p6r = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(p6r)
+    summary = pd.DataFrame(
+        [
+            {
+                "policy": "AFAP-target",
+                "test_p_early": 0.2,
+                "test_acn_scale": float("nan"),
+                "return": -48.0,
+                "total_profits": -47.0,
+            },
+            {
+                "policy": "AFAP-target",
+                "test_p_early": float("nan"),
+                "test_acn_scale": 1.0,
+                "return": -52.0,
+                "total_profits": -47.0,
+            },
+        ]
+    )
+    summary.to_csv(tmp_path / "test_summary.csv", index=False)
+    _evs(0).assign(policy="AFAP-target").to_csv(tmp_path / "test_p0.2_evs.csv", index=False)
+    _evs(5).assign(policy="AFAP-target").to_csv(tmp_path / "test_acn1_evs.csv", index=False)
+    refs = p6r.references(tmp_path).set_index("world")
+    assert set(refs.index) == {"synthetic 20%", "ACN 1×"}
+    assert refs.loc["ACN 1×", "agent"] == "AFAP-target (reference)"
+    assert refs.loc["ACN 1×", "return_mean"] == -52.0
+    assert refs.loc["ACN 1×", "pct_early_below_70_mean"] == 5.0
+    assert refs.loc["synthetic 20%", "pct_early_below_70_mean"] == 0.0

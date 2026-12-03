@@ -1,0 +1,25 @@
+# How the Phase 6 agents hedge (scripts/analyze_p6_hedging.py): battery margin over the
+# stay in a synthetic and a real-departure test world, and margin by plug-in hour.
+# Used by: scripts/analyze_p6_hedging.py --config configs/reports/p6_hedging.yaml
+
+out_dir: reports/p6-acn-results/hedging
+env_config: configs/env/v2g_profitmax_20port.yaml   # episode clock (start hour, step length)
+acn_fit: configs/departures/acn_fitted.yaml          # real cut sizes -> where early leavers leave
+
+# Test worlds: trajectories in <run>/<folder>/<tag>_trajectories.csv.gz.
+# window = part of the stay where early leavers drive off. Synthetic rule: they cut 10–50 %
+# of the stay, so they leave at 0.5–0.9 (eval/hedging.RISK_WINDOW). ACN: `acn` = the 10th–
+# 90th percentile of real leaving points (1 − cut fraction), read from acn_fit.
+worlds:
+  - {name: synthetic 20 % early, slug: synthetic_p0.2, folder: eval, tag: test_p0.2, window: [0.5, 0.9]}
+  - {name: real ACN departures (full rate), slug: acn1, folder: eval_acn, tag: test_acn1, window: acn}
+window_quantiles: [0.10, 0.90]
+
+# Does an agent hedge more for arrivals whose real early-leave rate is higher?
+# Real early-leave rate by plug-in hour (reports/p6-acn/by_hour.csv): 22–28 % for
+# 05:00–09:59, 49–56 % for 14:00–18:59. Margin is averaged over the middle of the stay.
+arrival_world: acn1
+arrival_groups:
+  morning 05-09: [5, 10]
+  afternoon 14-18: [14, 19]
+mid_stay: [0.3, 0.7]

@@ -5,7 +5,10 @@ Usage (after the p6_acn sweep, configs/sweeps/p6_acn.yaml):
     python scripts/make_p6_report.py \
         --group "$(G PPO-Trusting trusting)" --group "$(G 'RiskAware p0.2' riskaware-p0.2)" \
         --group "$(G RiskAware-ACN riskaware-acn)" --group "$(G Oracle-ACN oracle-acn)" \
-        --oracle Oracle-ACN --compare "RiskAware-ACN=RiskAware p0.2" --out reports/p6-acn-results
+        --oracle Oracle-ACN --compare "RiskAware-ACN=RiskAware p0.2" \
+        --optimum results/<run>_optimum-test-lamdep500-arrivaltarget --out reports/p6-acn-results
+    (references: scripts/evaluate_optimum.py --config configs/experiments/p4_arrival.yaml
+     --set env.reward_kwargs.lambda_dep=500 --p-early 0 0.2 --acn-scale 0.5 1)
 
 The FIRST group is the reference (PPO-Trusting). Each run is read from its eval/ folder
 (synthetic worlds: test_summary.csv, test_p<p>_evs.csv) and eval_acn/ folder (ACN worlds:
@@ -17,7 +20,9 @@ test_acn_summary.csv, test_acn<s>_evs.csv). Writes to --out:
                    seed, per world: difference,
                    95 % CI, wins, t-test p, Holm-corrected over the whole table
 - gap_to_oracle.csv  share of the reference → Oracle gap each agent closes, per world
-- results.md       the main table (score, money, early leavers below 70 %) per world
+- results.md       the main table (score, money, early leavers below 70 %) per world,
+                   with AFAP-target and the perfect plans if --optimum is given
+- references.csv   those references (one deterministic run each; --optimum)
 - comparison.png   score and early leavers below 70 %, every agent in every world
 - run_info.json
 """
@@ -142,6 +147,27 @@ def gap_to_oracle(summary: pd.DataFrame, agents: list[str], oracle: str) -> pd.D
     return pd.DataFrame(rows)
 
 
+def references(folder: Path) -> pd.DataFrame:
+    """Non-learning references in every world, from scripts/evaluate_optimum.py:
+    AFAP-target (charge to the target at once), Optimum-announced and Optimum-real
+    (perfect plans that trust / know the departures). One deterministic run each, so no
+    CI. Same metrics as the agents, incl. early leavers below 70 % (from <tag>_evs.csv)."""
+    rows = []
+    for _, r in pd.read_csv(folder / "test_summary.csv").iterrows():
+        acn = "test_acn_scale" in r and pd.notna(r.get("test_acn_scale"))
+        value = float(r["test_acn_scale"] if acn else r["test_p_early"])
+        world = world_name("acn" if acn else "synthetic", value)
+        row = {"agent": f"{r['policy']} (reference)", "world": world, "n_seeds": 1}
+        row.update({f"{m}_mean": r[m] for m in mf.METRICS if m in r})
+        evs_path = folder / f"test_{'acn' if acn else 'p'}{value:g}_evs.csv"
+        if evs_path.exists():
+            evs = pd.read_csv(evs_path)
+            evs = evs[evs["policy"] == r["policy"]]
+            row[f"{BELOW_70}_mean"] = mf.car_stats(evs).get(BELOW_70, np.nan)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def results_markdown(summary: pd.DataFrame, worlds: list[str]) -> str:
     """Score, money and early leavers below 70 % per world, mean ± 95 % CI."""
     cols = [("return", "Score per day", 1), ("total_profits", "Money (€/day)", 1),
@@ -157,7 +183,10 @@ def results_markdown(summary: pd.DataFrame, worlds: list[str]) -> str:
             cells = []
             for m, _, d in cols:
                 mean, ci = r.get(f"{m}_mean", np.nan), r.get(f"{m}_ci95", np.nan)
-                cells.append("—" if pd.isna(mean) else f"{mean:.{d}f} ± {ci:.{d}f}")
+                if pd.isna(mean):
+                    cells.append("—")
+                else:  # references are one deterministic run: no CI
+                    cells.append(f"{mean:.{d}f}" + ("" if pd.isna(ci) else f" ± {ci:.{d}f}"))
             lines.append(f"| {r['agent']} | " + " | ".join(cells) + " |")
         lines.append("")
     return "\n".join(lines)
@@ -216,6 +245,13 @@ def main() -> None:
         help="extra paired comparison AGENT − BASE (e.g. RiskAware-ACN=RiskAware p0.2)",
     )
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument(
+        "--optimum",
+        type=Path,
+        default=None,
+        help="results/<run> of scripts/evaluate_optimum.py with the same worlds: adds "
+        "AFAP-target and the perfect plans to the tables (references.csv, results.md)",
+    )
     args = p.parse_args()
     groups = mf.load_groups(args.group)
     agents = list(groups)
@@ -242,7 +278,12 @@ def main() -> None:
     summary.to_csv(args.out / "summary.csv", index=False)
     pairs.to_csv(args.out / "paired.csv", index=False)
     gaps.to_csv(args.out / "gap_to_oracle.csv", index=False)
-    (args.out / "results.md").write_text(results_markdown(summary, worlds), encoding="utf-8")
+    table = summary
+    if args.optimum is not None:
+        refs = references(args.optimum)
+        refs.to_csv(args.out / "references.csv", index=False)
+        table = pd.concat([summary, refs[refs["world"].isin(worlds)]], ignore_index=True)
+    (args.out / "results.md").write_text(results_markdown(table, worlds), encoding="utf-8")
     plot_comparison(summary, agents, worlds, args.out / "comparison.png")
     info.finish(results={"n_runs": int(per_run["run"].nunique()), "worlds": worlds})
 
