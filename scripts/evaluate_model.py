@@ -30,8 +30,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from smartev2g.agents.safety import SafetyLayer
+from smartev2g.agents.safety import SafetyLayer, deadlines_from_risk
 from smartev2g.agents.train import env_kwargs, load_config, load_trained_policy
+from smartev2g.envs.departure_models import ACN_FIT_DEFAULT
+from smartev2g.envs.make_env import resolve_path
 from smartev2g.eval.evaluate import (
     acn_world_config,
     evaluate_policy,
@@ -82,6 +84,13 @@ def main() -> None:
         help="safety layer: reach target by this share of the announced stay",
     )
     p.add_argument(
+        "--safety-risk",
+        type=float,
+        default=None,
+        help="safety layer with a deadline per plug-in hour: chance of leaving before it "
+        "<= this value, from the ACN fit (agents/safety.py); replaces --safety-deadline",
+    )
+    p.add_argument(
         "--safety-cap",
         type=float,
         default=None,
@@ -95,12 +104,20 @@ def main() -> None:
         raise SystemExit("nothing to evaluate: give --p-early and/or --acn-scale values")
     # Default (best) -> eval/; another checkpoint gets its own folder (eval_final/, ...).
     out = args.run / ("eval" if args.checkpoint in (None, "best") else f"eval_{args.checkpoint}")
-    if args.safety_deadline is not None:  # agent behind the safety layer: own folder
+    layer = None  # safety layer settings, if any
+    if args.safety_risk is not None:
+        fit = resolve_path(ACN_FIT_DEFAULT)
+        layer = {"deadline_by_hour": deadlines_from_risk(fit, args.safety_risk),
+                 "tag": f"risk{args.safety_risk:g}"}  # fmt: skip
+    elif args.safety_deadline is not None:
+        layer = {"deadline": args.safety_deadline}
+    if layer is not None:  # agent behind the safety layer: own folder
         cap = f"-cap{args.safety_cap:g}" if args.safety_cap is not None else ""
-        out = out.with_name(f"{out.name}_safety-d{args.safety_deadline:g}{cap}")
+        tag = layer.get("tag", f"d{layer.get('deadline', 0):g}")
+        out = out.with_name(f"{out.name}_safety-{tag}{cap}")
     policy, checkpoint = load_trained_policy(cfg, args.run, args.checkpoint)
-    if args.safety_deadline is not None:
-        policy = SafetyLayer(policy, deadline=args.safety_deadline, cap=args.safety_cap)
+    if layer is not None:
+        policy = SafetyLayer(policy, cap=args.safety_cap, **layer)
 
     # What the agent was trained with. An ACN-trained agent has no single p_early (it is
     # per plug-in hour), so it is labelled by its departure model, not as "p_early 0".

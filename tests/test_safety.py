@@ -68,3 +68,50 @@ def test_deadline_uses_only_the_announced_departure():
 def test_invalid_deadline():
     with pytest.raises(ValueError):
         SafetyLayer(Constant(0.0), deadline=0.0)
+
+
+def write_fit(tmp_path, p_by_hour):
+    """Tiny ACN-style fit: cut uniform on [0, 1) (quantile u -> cut u)."""
+    import yaml
+
+    fit = {"p_early_by_hour": p_by_hour,
+           "cut_quantiles": {"levels": [0.0, 1.0], "values": [0.0, 0.999]}}  # fmt: skip
+    path = tmp_path / "fit.yaml"
+    path.write_text(yaml.safe_dump(fit), encoding="utf-8")
+    return path
+
+
+def test_deadlines_from_risk_matches_hand_computed_values(tmp_path):
+    """p 0.5, cut uniform: P(leave before share x) = 0.5 × x ≤ 0.05 -> x = 0.1;
+    p 0.25 -> x = 0.2; p 0.02 below the risk -> no deadline needed (1.0)."""
+    from smartev2g.agents.safety import deadlines_from_risk
+
+    d = deadlines_from_risk(write_fit(tmp_path, [0.5] * 8 + [0.25] * 8 + [0.02] * 8), 0.05)
+    assert d[0] == pytest.approx(0.1, abs=1e-3)
+    assert d[8] == pytest.approx(0.2, abs=1e-3)
+    assert d[16] == 1.0
+
+
+def test_riskier_hours_get_earlier_deadlines_with_the_acn_fit():
+    """Real data: afternoon arrivals leave early about twice as often as morning ones,
+    so their deadline must come earlier in the stay."""
+    from smartev2g.agents.safety import deadlines_from_risk
+
+    d = deadlines_from_risk(resolve_path("configs/departures/acn_fitted.yaml"), 0.03)
+    assert max(d[14:18]) < min(d[5:10])
+
+
+def test_layer_uses_the_plug_in_hour():
+    """Env starts 05:00 with 15-min steps: a car arriving at step 4 plugs in at 06:00,
+    one arriving at step 40 at 15:00; each gets its own hour's deadline."""
+    import datetime
+
+    by_hour = [1.0] * 24
+    by_hour[6], by_hour[15] = 0.5, 0.25
+    layer = SafetyLayer(Constant(0.0), deadline_by_hour=by_hour, tag="test")
+    env = SimpleNamespace(sim_starting_date=datetime.datetime(2022, 1, 3, 5, 0), timescale=15)
+    morning = SimpleNamespace(time_of_arrival=4, time_of_departure=44, location=0)
+    afternoon = SimpleNamespace(time_of_arrival=40, time_of_departure=80, location=1)
+    assert layer.deadline_step(morning, env) == 4 + 20  # half of a 40-step stay
+    assert layer.deadline_step(afternoon, env) == 40 + 10  # a quarter
+    assert layer.name == "const0+safety-test"
