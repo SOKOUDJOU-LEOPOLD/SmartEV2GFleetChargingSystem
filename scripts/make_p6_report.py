@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
@@ -286,6 +287,11 @@ def main() -> None:
     (args.out / "results.md").write_text(results_markdown(table, worlds), encoding="utf-8")
     plot_comparison(summary, agents, worlds, args.out / "comparison.png")
     info.finish(results={"n_runs": int(per_run["run"].nunique()), "worlds": worlds})
+    if "reports" in args.out.resolve().parts:  # committed to git: leave out the machine's name
+        path = args.out / "run_info.json"  # (same as make_figures.py / make_tradeoff.py)
+        data = json.loads(path.read_text())
+        data.get("hardware", {}).pop("host", None)
+        path.write_text(json.dumps(data, indent=2))
 
     with pd.option_context("display.width", 160, "display.max_columns", 20):
         print(pairs[pairs["world"].str.startswith("ACN")].round(3).to_string(index=False))

@@ -1,7 +1,7 @@
 # ADR-0009: Early departures fitted to ACN-Data (ACNDepartureModel)
 
 - **Date:** 2026-11-30
-- **Status:** Proposed (waiting for Leopold's review)
+- **Status:** Accepted (Leopold, 2026-12-02, PR #22 review)
 - **Author(s):** Yeshas Krishna
 
 ## Context

@@ -1,6 +1,6 @@
 # Phase 6: early departures from real drivers (ACN-Data)
 
-> **Status: complete, for review (Yeshas).** Data analysis, model and the 40-run experiment on real departures (Section 4, from `scripts/make_p6_report.py`).
+> **Status: complete (Yeshas), reviewed by Leopold in PR #22.** Data analysis, model and the 40-run experiment on real departures (Section 4, from `scripts/make_p6_report.py`).
 
 ## 1. Question
 Deliverable 1 used a made-up early-departure rule: each car leaves early with probability p_early (0–20 %) and then cuts a uniform 10–50 % of its announced stay. Two questions follow:
@@ -112,6 +112,7 @@ Same analysis as Deliverable 1 (`eval/hedging.py`): every car is put on one cloc
 **Time of day (`by_arrival_paired.csv`): not learned.** Real afternoon arrivals leave early about twice as often as morning arrivals, and the model reproduces that, so a time-aware agent should keep a bigger buffer for afternoon cars. It does not. In the middle of the stay (0.3–0.7), RiskAware-ACN keeps +19.4 points more than Trusting for morning arrivals but only +8.0 for afternoon arrivals (afternoon − morning: −11.4 ± 1.8, 0/10 seeds). RiskAware p0.2, which never saw time-of-day risk, shows the same direction (−7.2 ± 2.0), so the difference comes from the afternoon cars themselves (other stays and prices), not from learned time-of-day risk. Afternoon arrivals are also uncommon in the simulator (13 % of the test cars, vs 65 % arriving 05:00–09:59), so there was less to learn from. Using the clock to hedge where the risk really is remains open (Phase 7, condition A).
 
 ## 5. Caveats
+- **Warm start:** like every non-Oracle agent (ADR-0007, `configs/experiments/p4_arrival.yaml`), RiskAware-ACN first imitates Optimum-announced, a perfect plan that trusts announced departures. On real departures that teacher scores −106.0, worse than PPO-Trusting; Oracle-ACN imitates Optimum-real instead. This is the Deliverable 1 setup, not a mistake, but it may be part of why RiskAware-ACN stays behind AFAP-target. A follow-up run with a different teacher (e.g. AFAP-target) or without the warm start would tell.
 - ACN sites are campus and workplace chargers, not a fleet depot; drivers' requested times are what they typed into an app.
 - 27 % of sessions have no requested departure and are excluded.
 - Drivers who stay longer than announced (54 %) are ignored: staying longer only adds charging time.

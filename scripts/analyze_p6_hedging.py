@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 from pathlib import Path
 
 import numpy as np
@@ -128,6 +129,11 @@ def main() -> None:
     paired = paired_by_arrival(arr, agents)
     paired.to_csv(out / "by_arrival_paired.csv", index=False)
     info.finish(results=results)
+    if "reports" in out.resolve().parts:  # committed to git: leave out the machine's name
+        path = out / "run_info.json"  # (same as make_figures.py / make_tradeoff.py)
+        data = json.loads(path.read_text())
+        data.get("hardware", {}).pop("host", None)
+        path.write_text(json.dumps(data, indent=2))
 
     summary = at.groupby(["world", "agent"])[["first_at_target", "peak_margin", "peak_at"]].mean()
     with pd.option_context("display.width", 160):

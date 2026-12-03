@@ -18,6 +18,7 @@ Writes to analysis.out_dir (small summaries only; the raw data stays in data/acn
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -184,6 +185,11 @@ def main() -> None:
     fit_path.write_text(header + yaml.safe_dump(fitted, sort_keys=False), encoding="utf-8")
 
     info.finish(results=summary.loc[0].drop("site").to_dict())
+    if "reports" in out.resolve().parts:  # committed to git: leave out the machine's name
+        path = out / "run_info.json"  # (same as make_figures.py / make_tradeoff.py)
+        data = json.loads(path.read_text())
+        data.get("hardware", {}).pop("host", None)
+        path.write_text(json.dumps(data, indent=2))
     print(summary.round(3).to_string(index=False))
     print(
         f"daily p_early (days with >= {a['min_sessions_per_day']} sessions): "
