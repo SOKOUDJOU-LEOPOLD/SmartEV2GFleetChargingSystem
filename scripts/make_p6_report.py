@@ -1,11 +1,11 @@
 """Phase 6 figures and tables: the four agents tested on REAL early departures (ADR-0009).
 
 Usage (after the p6_acn sweep, configs/sweeps/p6_acn.yaml):
-    G() { echo "$1=results/*_p6-acn-lam500-$2_s?"; }
+    G() { echo "$1=results/*_p4-arrival-lam500-$2_s?"; }   # runs are named by the config
     python scripts/make_p6_report.py \
         --group "$(G PPO-Trusting trusting)" --group "$(G 'RiskAware p0.2' riskaware-p0.2)" \
         --group "$(G RiskAware-ACN riskaware-acn)" --group "$(G Oracle-ACN oracle-acn)" \
-        --oracle Oracle-ACN --out reports/p6-acn-results
+        --oracle Oracle-ACN --compare "RiskAware-ACN=RiskAware p0.2" --out reports/p6-acn-results
 
 The FIRST group is the reference (PPO-Trusting). Each run is read from its eval/ folder
 (synthetic worlds: test_summary.csv, test_p<p>_evs.csv) and eval_acn/ folder (ACN worlds:
@@ -13,7 +13,8 @@ test_acn_summary.csv, test_acn<s>_evs.csv). Writes to --out:
 - per_run.csv      one row per agent, seed and test world
 - summary.csv      mean, std and 95 % CI over seeds per agent and world (incl. % of early
                    leavers driving off below 70 %)
-- paired.csv       every agent − the reference on the same seed, per world: difference,
+- paired.csv       every agent − the reference (and each --compare pair) on the same
+                   seed, per world: difference,
                    95 % CI, wins, t-test p, Holm-corrected over the whole table
 - gap_to_oracle.csv  share of the reference → Oracle gap each agent closes, per world
 - results.md       the main table (score, money, early leavers below 70 %) per world
@@ -93,13 +94,16 @@ def summarise(per_run: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def paired(per_run: pd.DataFrame, agents: list[str]) -> pd.DataFrame:
-    """Every agent − the reference (first agent) on the same seed, per world. Same seed =
-    same test days and same training seed, so the difference removes day-to-day luck."""
-    base = agents[0]
+def paired(
+    per_run: pd.DataFrame, agents: list[str], extra: list[tuple[str, str]] = ()
+) -> pd.DataFrame:
+    """Every agent − the reference (first agent), plus each extra (agent, base) pair, on the
+    same seed, per world. Same seed = same test days and same training seed, so the
+    difference removes day-to-day luck. Holm correction covers the whole table."""
+    pairs = [(other, agents[0]) for other in agents[1:]] + list(extra)
     wide = per_run.pivot_table(index=["world", "seed"], columns="agent", values="return")
     rows = []
-    for other in agents[1:]:
+    for other, base in pairs:
         for world, g in wide[[base, other]].dropna().groupby(level="world"):
             diff = g[other] - g[base]
             test = st.ttest_1samp(diff, 0) if len(diff) > 1 else None
@@ -177,7 +181,8 @@ def plot_comparison(summary: pd.DataFrame, agents: list[str], worlds: list[str],
                         ms=6, color=color, elinewidth=1.2, capsize=3, label=agent)  # fmt: skip
         ax.set_facecolor(SURFACE)
         ax.set_title(title, fontsize=10, color=TEXT, loc="left")
-        ax.set_xticks(x, worlds, fontsize=8, color=TEXT_2)
+        labels = [w.replace(" ", "\n", 1) for w in worlds]  # two lines: labels must not touch
+        ax.set_xticks(x, labels, fontsize=8, color=TEXT_2)
         ax.set_xlabel("Test world (synthetic rule, or ACN-Data at half / full real rate)",
                       fontsize=8, color=TEXT_2)  # fmt: skip
         ax.grid(axis="y", color=GRID, lw=0.8)
@@ -203,6 +208,13 @@ def main() -> None:
     p.add_argument("--group", action="append", required=True,
                    help="LABEL=GLOB of run folders; the first group is the reference")  # fmt: skip
     p.add_argument("--oracle", required=True, help="label of the Oracle group")
+    p.add_argument(
+        "--compare",
+        action="append",
+        default=[],
+        metavar="AGENT=BASE",
+        help="extra paired comparison AGENT − BASE (e.g. RiskAware-ACN=RiskAware p0.2)",
+    )
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
     groups = mf.load_groups(args.group)
@@ -219,7 +231,11 @@ def main() -> None:
                             for row in read_run(a, r)])  # fmt: skip
     worlds = sorted(per_run["world"].unique(), key=world_order)
     summary = summarise(per_run)
-    pairs = paired(per_run, agents)
+    extra = [tuple(c.split("=", 1)) for c in args.compare]
+    for agent, base in extra:
+        if agent not in agents or base not in agents:
+            raise SystemExit(f"--compare {agent}={base}: both must be group labels {agents}")
+    pairs = paired(per_run, agents, extra)
     gaps = gap_to_oracle(summary, agents, args.oracle)
 
     per_run.to_csv(args.out / "per_run.csv", index=False)

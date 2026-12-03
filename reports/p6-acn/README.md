@@ -1,6 +1,6 @@
 # Phase 6: early departures from real drivers (ACN-Data)
 
-> **Status: DRAFT (Yeshas).** Sections 1–3 are final (data analysis and model). Section 4 is filled from `scripts/make_p6_report.py` once the `p6_acn` sweep has run.
+> **Status: complete, for review (Yeshas).** Data analysis, model and the 40-run experiment on real departures (Section 4, from `scripts/make_p6_report.py`).
 
 ## 1. Question
 Deliverable 1 used a made-up early-departure rule: each car leaves early with probability p_early (0–20 %) and then cuts a uniform 10–50 % of its announced stay. Two questions follow:
@@ -44,11 +44,39 @@ Real-charging-need setup (ADR-0008), λ_dep 500, 10 seeds per agent, 6M steps, P
 
 Every agent is tested on the same 50 held-out days in the synthetic worlds (0 / 5 / 10 / 20 % early) and in ACN worlds at half and full real frequency.
 
-⟨TODO after the sweep: `python scripts/make_p6_report.py …` (command in its header) → `reports/p6-acn-results/`. Fill in:
-- results table (score, money, early leavers below 70 %) in the ACN 1× world;
-- RiskAware p0.2 − Trusting and RiskAware-ACN − Trusting on real departures (paired, wins / 10, Holm p);
-- does training on real departures beat training on the synthetic rule (RiskAware-ACN vs RiskAware p0.2)?
-- gap closed vs Oracle-ACN.⟩
+40 runs, all finished (TAMU HPRC Grace, 2026-12-02, 1 h 17 min – 1 h 49 min each, code at 2ff2dc7). Tables and figure: `reports/p6-acn-results/` (`scripts/make_p6_report.py`, command in its header). Below: mean ± 95 % CI over 10 seeds; paired differences use the same seed (same test days), with a Holm correction over all 24 comparisons in `paired.csv`.
+
+### 4.1 Sanity check: the Deliverable 1 result reproduces
+Trusting and RiskAware p0.2 were retrained from scratch here, so their synthetic-world scores can be compared with the Deliverable 1 runs (`reports/p4-arrival/lam500/`):
+
+| Synthetic world | Deliverable 1 (Leopold's server) | Phase 6 (HPRC) |
+|---|---|---|
+| Trusting, 0 % early | −43.3 | −42.9 ± 1.1 |
+| Trusting, 20 % early: score / early leavers below 70 % | −60.5 / 25.7 % | −60.5 ± 2.9 / 26.0 % |
+| RiskAware p0.2, 20 % early | −50.3 / 11.8 % | −50.0 ± 1.0 / 11.9 % |
+| RiskAware p0.2 − Trusting, 20 % early | +10.3 (10/10 seeds) | +10.5 ± 2.7 (10/10) |
+
+The main Deliverable 1 result holds on new training runs and different hardware.
+
+### 4.2 On real departures (ACN world at full real frequency, `results.md`)
+
+| Agent | Score per day | Money (€/day) | V2G discharged (kWh/day) | Early leavers below 70 % |
+|---|---|---|---|---|
+| PPO-Trusting | −103.1 ± 5.8 | −30.5 ± 0.6 | 190 ± 5 | 36.0 ± 2.6 % |
+| PPO-RiskAware p0.2 (synthetic training) | −73.6 ± 2.9 | −33.3 ± 0.5 | 159 ± 4 | 23.1 ± 1.3 % |
+| **PPO-RiskAware-ACN (real training)** | **−60.7 ± 1.3** | −37.3 ± 0.8 | 136 ± 3 | **14.8 ± 0.9 %** |
+| PPO-Oracle-ACN (sees real departures) | −47.7 ± 1.1 | −35.0 ± 1.1 | 180 ± 6 | 7.3 ± 1.0 % |
+
+1. **Real departures are much harsher than the synthetic rule.** Trusting falls from −60.5 in the hardest synthetic world to −103.1, and 36 % of its early leavers drive off below 70 %.
+2. **The Deliverable 1 agent transfers to real behaviour.** RiskAware p0.2, never trained on real data, scores **+29.6 ± 4.8** above Trusting (10/10 seeds, Holm p < 0.001) and cuts stranded early leavers from 36.0 % to 23.1 %. It closes 53 % of the score gap and 45 % of the stranded-driver gap to Oracle-ACN.
+3. **Training on real behaviour protects drivers better still.** RiskAware-ACN scores **+12.9 ± 3.2 above RiskAware p0.2** (10/10 seeds, Holm p < 0.001; +42.4 ± 6.7 above Trusting) and strands **14.8 %** of early leavers instead of 23.1 % (fewer on all 10 seeds). It closes **77 %** of the score gap and **74 %** of the stranded-driver gap to Oracle-ACN. At half the real early-departure rate the ordering is the same (+2.9 ± 1.2 over RiskAware p0.2, 10/10, Holm p = 0.005; 14.1 % vs 22.4 % stranded).
+4. **The protection costs money and grid flexibility.** RiskAware-ACN pays 6.8 €/day more than Trusting (4.0 more than RiskAware p0.2) and sells 54 kWh/day less to the grid. Trusting's "best" money comes from leaving cars short. When nobody leaves early (synthetic 0 %), RiskAware-ACN scores 4.4 below Trusting (0/10 seeds, Holm p < 0.001) and 2.0 below RiskAware p0.2 (not significant after Holm, p = 0.08): its insurance is pricier because it was trained for a riskier world.
+5. **In the synthetic 20 % world** RiskAware-ACN and RiskAware p0.2 score the same (−0.5 ± 1.7, not significant), but RiskAware-ACN strands fewer early leavers (6.7 % vs 11.9 %) for 3.6 €/day more: it is the more conservative agent.
+6. **Room left:** Oracle-ACN strands only 7.3 % and pays 2.3 €/day less than RiskAware-ACN (−35.0 vs −37.3). Knowing the real departure times is still worth about 13 points per day over RiskAware-ACN.
+
+**Answer:** yes. Training with hidden early departures still protects drivers when departures follow real behaviour, even if the agent was trained on the synthetic rule, and training on real behaviour protects them clearly better (+12.9 points per day, 23 % → 15 % stranded early leavers), at the price of about 4 € per day and less V2G.
+
+`comparison.png` shows score and stranded early leavers for every agent in every test world.
 
 ## 5. Caveats
 - ACN sites are campus and workplace chargers, not a fleet depot; drivers' requested times are what they typed into an app.
@@ -57,7 +85,10 @@ Every agent is tested on the same 50 held-out days in the synthetic worlds (0 / 
 - The 15-minute threshold for "early" is our choice (one simulator step).
 - Cut fractions (share of the stay), not minutes, are transferred to the simulator, because ACN announced stays (median 6.0 h) are shorter than EV2Gym stays (mean 7.3 h).
 - Caltech and JPL are pooled; their cut sizes differ (median 51 % vs 31 %).
-- The Phase 6 agents are retrained on a different machine (HPRC) than the Deliverable 1 agents; same code version, configuration and seeds.
+- The Phase 6 agents are retrained on a different machine (HPRC) than the Deliverable 1 agents; same configuration and seeds, and their synthetic-world results match Deliverable 1 (Section 4.1).
+- Agents are trained at the full real frequency only (`p_scale` 1); the ACN 0.5× world tests them at half the real rate.
+- Gap-closed ratios are point estimates from seed means; they are not reported for the 0 % world, where the Oracle has no advantage and the gap is about zero.
+- The runs record `git dirty: true` at 2ff2dc7: installing the package on HPRC rewrites the tracked `src/smartev2g.egg-info/` metadata (the same happens on every install); no code differs from the commit.
 
 ## Files
 | File | Content |
@@ -68,3 +99,4 @@ Every agent is tested on the same 50 held-out days in the synthetic worlds (0 / 
 | `cut_fraction.csv` | quantiles of the cut fraction of early leavers |
 | `departures.png` | how early or late drivers leave; real cut distribution vs the synthetic rule |
 | `run_info.json` | code version and settings of the analysis |
+| `../p6-acn-results/` | the experiment (Section 4): `results.md`, `summary.csv`, `paired.csv`, `gap_to_oracle.csv`, `per_run.csv`, `comparison.png` |

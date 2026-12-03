@@ -55,7 +55,8 @@ def test_p6_report_end_to_end(tmp_path: Path) -> None:
     groups = [("PPO-Trusting", "trusting"), ("RiskAware p0.2", "riskaware-p0.2"),
               ("RiskAware-ACN", "riskaware-acn"), ("Oracle-ACN", "oracle-acn")]  # fmt: skip
     cmd = [sys.executable, str(REPO_ROOT / "scripts" / "make_p6_report.py"),
-           "--oracle", "Oracle-ACN", "--out", str(out)]  # fmt: skip
+           "--oracle", "Oracle-ACN", "--out", str(out),
+           "--compare", "RiskAware-ACN=RiskAware p0.2"]  # fmt: skip
     for label, variant in groups:
         cmd += ["--group", f"{label}={results}/*_p6-acn-lam500-{variant}_s?"]
     subprocess.run(cmd, check=True, cwd=REPO_ROOT, capture_output=True)
@@ -75,6 +76,9 @@ def test_p6_report_end_to_end(tmp_path: Path) -> None:
         (pairs["world"] == "ACN 1×") & (pairs["comparison"] == "RiskAware-ACN − PPO-Trusting")
     ]
     assert row["diff_mean"].item() == pytest.approx(10.0) and row["wins"].item() == 3
+    extra = pairs[(pairs["world"] == "ACN 1×")
+                  & (pairs["comparison"] == "RiskAware-ACN − RiskAware p0.2")]  # fmt: skip
+    assert extra["diff_mean"].item() == pytest.approx(5.0)  # −50 vs −55, same seed offset
 
     gaps = pd.read_csv(out / "gap_to_oracle.csv").set_index(["agent", "world"])
     # Score: Trusting −60, RiskAware-ACN −50, Oracle −40 (+ the same seed offset) -> 50 %.

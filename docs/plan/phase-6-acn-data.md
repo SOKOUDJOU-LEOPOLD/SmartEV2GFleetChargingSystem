@@ -2,7 +2,7 @@
 
 **Goal:** replace the made-up early-departure distribution with one estimated from real data.
 
-**Status:** 🟡 In progress (Yeshas, 2026-11-30): data, analysis and `ACNDepartureModel` done ([ADR-0009](../decisions/ADR-0009-acn-departure-model.md), [`reports/p6-acn/`](../../reports/p6-acn/)); the re-run on the training server is next. Started before the Deliverable 1 gate by agreement with Leopold.
+**Status:** ✅ Done (Yeshas, 2026-12-02): data, analysis, `ACNDepartureModel` ([ADR-0009](../decisions/ADR-0009-acn-departure-model.md)) and the 40-run comparison on real departures (TAMU HPRC; [`reports/p6-acn/`](../../reports/p6-acn/README.md), [`reports/p6-acn-results/`](../../reports/p6-acn-results/)). Started before the Deliverable 1 gate by agreement with Leopold.
 
 ## Branch
 `<name>/feat/p6-acn-data`
@@ -14,7 +14,7 @@
 - [x] Estimate: overall early-departure probability, distribution of Δ, `p_early(t)` by hour of day, day-to-day variation of the early-departure rate (`scripts/analyze_acn.py`: p_early 0.33, median cut 0.36, 22–28 % morning vs 49–56 % afternoon arrivals)
 - [x] `ACNDepartureModel` in `departure_models.py` (same interface as synthetic; `env.departures: {model: acn}`)
 - [x] Map ACN time scale to EV2Gym timesteps; document in an ADR (ADR-0009)
-- [ ] Re-run key Phase 4 comparison (PPO-Trusting vs PPO-RiskAware vs Oracle) with the empirical model
+- [x] Re-run key Phase 4 comparison (PPO-Trusting vs PPO-RiskAware vs Oracle) with the empirical model (40 runs on HPRC, `configs/sweeps/p6_acn.yaml`; RiskAware-ACN +12.9/day over synthetic-trained RiskAware on real departures, 10/10 seeds)
 - [x] Figures: empirical ΔT histogram, p_early(t) curve (`reports/p6-acn/departures.png`, `by_hour.png`)
 
 ## Exit criteria
