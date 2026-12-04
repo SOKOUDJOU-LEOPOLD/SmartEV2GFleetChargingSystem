@@ -98,14 +98,14 @@ ACN world at the full real rate, λ 500, RiskAware p0.2 (mean ± 95 % CI over 10
 | **d 0.1 + cap** | **−50.3 ± 0.1** | **−45.2** | **4.9 %** | **10/10** |
 | d 0.1 + cap 0.1 | −50.7 ± 0.1 | −45.3 | 4.9 % | 10/10 |
 | d 0.1, cap 0.2 or none | −51.8 ± 0.4 | −45.9 | 4.9 % | 7/10 |
-| deadline per plug-in hour, risk ≤ 0.03 | −51.8 ± 0.3 | −44.4 | 6.1 % | 7/10 |
-| deadline per plug-in hour, risk ≤ 0.02 | −50.6 ± 0.2 | −45.1 | 5.0 % | 10/10 |
+| deadline per plug-in hour, risk ≤ 0.03 | −51.4 ± 0.2 | −44.5 | 6.1 % | 10/10 |
+| deadline per plug-in hour, risk ≤ 0.02 | −50.2 ± 0.1 | −45.1 | 5.0 % | 10/10 |
 
 - **d 0.5 does not transfer:** 13.5 % of real early leavers still drive off below 70 %.
 - **d 0.1 reaches the physical floor** (4.9 %: even the perfect planner that knows real departures strands 4.9 %, these drivers leave too soon to reach 70 % at full power) and **beats AFAP-target on every seed** in every ACN case: λ 500 −50.3 vs −52.1, λ 1000 −56.0 vs −57.1, ACN 0.5× −47.9 vs −49.9 (λ 500) and −50.7 vs −52.0 (λ 1000).
 - **But the gain is small (+1.1 to +2.0 points, about 2 € per day) and comes from the rule, not from learning:** with d 0.1 the layer forces almost every car to 80 % at once, and Trusting + layer scores the same as RiskAware + layer (−50.4 vs −50.3). On the synthetic rule (Section 1) the late deadline left room for the learned hedge; on real departures it does not.
 - **More room above target does not help:** a looser cap lets the agents buy more but not trade it back at a profit (they never trained with the layer); cap 0.2 and no cap are identical, the agents never go 20 points above target.
-- **A deadline per plug-in hour** (`--safety-risk`, each car gets the latest deadline that keeps its chance of leaving before it below the risk level, from the ACN fit: afternoon arrivals ≈ 0.10 of the stay, morning ≈ 0.18–0.23 at risk 0.03) gives the same result as d 0.1 at risk 0.02 and does worse at higher risk levels: the extra freedom for morning cars is not turned into savings.
+- **A deadline per plug-in hour** (`--safety-risk`, each car gets the latest deadline that keeps its chance of leaving before it below the risk level, from the ACN fit: with the same step rounding as the simulator, so the bound holds exactly: afternoon arrivals ≈ 0.08–0.12 of the stay, morning ≈ 0.15–0.22 at risk 0.03) gives the same result as d 0.1 at risk 0.02 (−50.2 vs −50.3) and does worse at higher risk levels (risk 0.03: −51.4, 6.1 %; risk 0.05: −56.0, 8.4 %): the extra freedom for morning cars is not turned into savings.
 - **An early deadline costs little when nobody leaves early:** synthetic 0 %, λ 500, RiskAware: −45.8 with d 0.1 vs −45.6 without the layer (AFAP-target −48.2).
 - **Fairness:** d 0.1 needs no data (it is simply "charge almost at once"); the per-hour deadline uses the ACN fit, i.e. knowledge of the risk the test world is drawn from (in-sample).
 

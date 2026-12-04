@@ -116,7 +116,7 @@
   },
   "seeds": [],
   "git": {
-    "commit": "fa98b18cf114f133c8c0091e44dc6e71eeedd991",
+    "commit": "237df2a21a31fdac11142366de397a0da600d401",
     "branch": "leopold/feat/p5-safety-layer",
     "dirty": false
   },
@@ -141,9 +141,9 @@
       "NVIDIA H100 NVL"
     ]
   },
-  "start_time": "2026-12-03T00:06:09",
-  "end_time": "2026-12-03T00:06:09",
-  "wall_clock_s": 1.55,
+  "start_time": "2026-12-04T00:17:42",
+  "end_time": "2026-12-04T00:17:43",
+  "wall_clock_s": 1.99,
   "results": {
     "n_rows": 1760
   }
