@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from smartev2g.agents.safety import SafetyLayer, deadlines_from_risk
+from smartev2g.agents.safety import RiskDeadline, SafetyLayer
 from smartev2g.agents.train import env_kwargs, load_config, load_trained_policy
 from smartev2g.envs.departure_models import ACN_FIT_DEFAULT
 from smartev2g.envs.make_env import resolve_path
@@ -107,7 +107,7 @@ def main() -> None:
     layer = None  # safety layer settings, if any
     if args.safety_risk is not None:
         fit = resolve_path(ACN_FIT_DEFAULT)
-        layer = {"deadline_by_hour": deadlines_from_risk(fit, args.safety_risk),
+        layer = {"risk_deadline": RiskDeadline(fit, args.safety_risk),
                  "tag": f"risk{args.safety_risk:g}"}  # fmt: skip
     elif args.safety_deadline is not None:
         layer = {"deadline": args.safety_deadline}

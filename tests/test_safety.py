@@ -81,24 +81,45 @@ def write_fit(tmp_path, p_by_hour):
     return path
 
 
-def test_deadlines_from_risk_matches_hand_computed_values(tmp_path):
-    """p 0.5, cut uniform: P(leave before share x) = 0.5 × x ≤ 0.05 -> x = 0.1;
-    p 0.25 -> x = 0.2; p 0.02 below the risk -> no deadline needed (1.0)."""
-    from smartev2g.agents.safety import deadlines_from_risk
+def test_risk_deadline_matches_hand_computed_values(tmp_path):
+    """Cut fraction uniform on [0, 1), stay 20 steps: leaving before step D has chance
+    p × (D − 0.5) / 20. Risk 0.05: p 0.5 -> D = 2; p 0.25 -> D = 4; p 0.02 (below the
+    risk) -> no deadline before the announced departure (D = 20)."""
+    from smartev2g.agents.safety import RiskDeadline
 
-    d = deadlines_from_risk(write_fit(tmp_path, [0.5] * 8 + [0.25] * 8 + [0.02] * 8), 0.05)
-    assert d[0] == pytest.approx(0.1, abs=1e-3)
-    assert d[8] == pytest.approx(0.2, abs=1e-3)
-    assert d[16] == 1.0
+    rd = RiskDeadline(write_fit(tmp_path, [0.5] * 8 + [0.25] * 8 + [0.02] * 8), 0.05)
+    assert rd.steps(0, 20) == 2
+    assert rd.steps(8, 20) == 4
+    assert rd.steps(16, 20) == 20
+
+
+def test_risk_deadline_respects_the_bound_at_short_stays():
+    """Regression (PR #24 review): ACN fit, risk 0.03, 15:00 arrival, 20-step stay.
+    Rounding a share up gave arrival + 3 (3.9 % chance of leaving before it); the
+    deadline must be arrival + 2, and the chance must match ACNDepartureModel's own
+    draws."""
+    from smartev2g.agents.safety import RiskDeadline
+    from smartev2g.envs.departure_models import ACNDepartureModel
+
+    fit = resolve_path("configs/departures/acn_fitted.yaml")
+    rd = RiskDeadline(fit, 0.03)
+    assert rd.steps(15, 20) == 2
+    assert rd.leave_before(15, 20, 2) <= 0.03 < rd.leave_before(15, 20, 3)
+    model = ACNDepartureModel.from_file(fit)
+    arrival = 40  # 05:00 + 40 × 15 min = 15:00
+    rng = np.random.default_rng(0)
+    real = [model.sample(arrival, arrival + 20, rng) for _ in range(200_000)]
+    before = np.mean([r is not None and r < arrival + 3 for r in real])
+    assert before == pytest.approx(rd.leave_before(15, 20, 3), abs=0.003)
 
 
 def test_riskier_hours_get_earlier_deadlines_with_the_acn_fit():
     """Real data: afternoon arrivals leave early about twice as often as morning ones,
-    so their deadline must come earlier in the stay."""
-    from smartev2g.agents.safety import deadlines_from_risk
+    so their deadline must come earlier in the stay (8-hour stay = 32 steps)."""
+    from smartev2g.agents.safety import RiskDeadline
 
-    d = deadlines_from_risk(resolve_path("configs/departures/acn_fitted.yaml"), 0.03)
-    assert max(d[14:18]) < min(d[5:10])
+    rd = RiskDeadline(resolve_path("configs/departures/acn_fitted.yaml"), 0.03)
+    assert max(rd.steps(h, 32) for h in range(14, 18)) < min(rd.steps(h, 32) for h in range(5, 10))
 
 
 def test_layer_uses_the_plug_in_hour():
@@ -106,12 +127,14 @@ def test_layer_uses_the_plug_in_hour():
     one arriving at step 40 at 15:00; each gets its own hour's deadline."""
     import datetime
 
-    by_hour = [1.0] * 24
-    by_hour[6], by_hour[15] = 0.5, 0.25
-    layer = SafetyLayer(Constant(0.0), deadline_by_hour=by_hour, tag="test")
+    class ByHour:  # stand-in for RiskDeadline: deadline = hour steps after plug-in
+        def steps(self, hour, stay):
+            return hour
+
+    layer = SafetyLayer(Constant(0.0), risk_deadline=ByHour(), tag="test")
     env = SimpleNamespace(sim_starting_date=datetime.datetime(2022, 1, 3, 5, 0), timescale=15)
     morning = SimpleNamespace(time_of_arrival=4, time_of_departure=44, location=0)
     afternoon = SimpleNamespace(time_of_arrival=40, time_of_departure=80, location=1)
-    assert layer.deadline_step(morning, env) == 4 + 20  # half of a 40-step stay
-    assert layer.deadline_step(afternoon, env) == 40 + 10  # a quarter
+    assert layer.deadline_step(morning, env) == 4 + 6
+    assert layer.deadline_step(afternoon, env) == 40 + 15
     assert layer.name == "const0+safety-test"

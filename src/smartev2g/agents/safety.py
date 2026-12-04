@@ -19,9 +19,11 @@ of safe RL [R24]. Scenario: car arrives 9:00, announces 17:00, deadline 0.5 → 
 80 % by 13:00 whatever PPO does; a driver who leaves at 14:00 without warning is safe.
 
 Time-of-day deadline (Phase 6): instead of one share for every car, each car gets the
-LATEST deadline that keeps its chance of leaving before it below `risk`, from its
-plug-in hour and the ACN-Data fit (configs/departures/acn_fitted.yaml, ADR-0009):
-    P(leave before share x of the stay) = p_early(hour) × P(cut > 1 − x) ≤ risk.
+LATEST deadline step that keeps its chance of leaving before it at or below `risk`,
+from its plug-in hour, its announced stay and the ACN-Data fit
+(configs/departures/acn_fitted.yaml, ADR-0009), computed with the same step rounding
+as ACNDepartureModel.sample() (so the bound holds exactly in the simulator):
+    P(leave before step D) = p_early(hour) × P(round(cut × stay) ≥ stay − D + 1) ≤ risk.
 Afternoon arrivals (about twice as likely to leave early) get an earlier deadline;
 morning arrivals keep more freedom to trade. Uses only the plug-in hour, which the
 site knows, plus the risk model; never the hidden real departure.
@@ -48,39 +50,55 @@ def kwh_per_unit_action(cs, timescale_min: float, selling: bool = False) -> floa
     return kw * timescale_min / 60
 
 
-def deadlines_from_risk(fit_path: str | Path, risk: float) -> list[float]:
-    """Deadline share for each plug-in hour 0..23 such that
-    p_early(hour) × P(cut > 1 − deadline) ≤ `risk` (see the module docstring).
+class RiskDeadline:
+    """Deadline per car from the ACN fit: the latest step that keeps the chance of
+    leaving before it at or below `risk` (see the module docstring).
 
-    Example (ACN fit, risk 0.03): 09:00 arrivals (p 0.27) → 0.19 of the stay,
-    15:00 arrivals (p 0.54) → 0.10."""
-    fit = yaml.safe_load(Path(fit_path).read_text(encoding="utf-8"))
-    levels = np.asarray(fit["cut_quantiles"]["levels"])
-    values = np.asarray(fit["cut_quantiles"]["values"])
-    out = []
-    for p in fit["p_early_by_hour"]:
-        if risk >= p:  # even waiting until departure keeps the risk below `risk`
-            out.append(1.0)
-        else:  # the cut that only a share risk/p of early leavers exceed
-            out.append(float(1 - np.interp(1 - risk / p, levels, values)))
-    return out
+    Same rounding as ACNDepartureModel.sample(): an early leaver cuts
+    max(1, round(fraction × stay)) steps, fraction drawn from the fitted quantiles, so
+    it leaves before step arrival + D when that cut is at least stay − D + 1, i.e. when
+    fraction × stay > stay − D + 0.5. Example (risk 0.03, 15:00 arrival, p 0.54, stay 20
+    steps): deadline arrival + 2 (risk 2.6 %; arrival + 3 would be 3.9 %)."""
+
+    def __init__(self, fit_path: str | Path, risk: float) -> None:
+        if not 0 < risk < 1:
+            raise ValueError("risk must be in (0, 1)")
+        fit = yaml.safe_load(Path(fit_path).read_text(encoding="utf-8"))
+        self.p_by_hour = list(fit["p_early_by_hour"])
+        self.levels = np.asarray(fit["cut_quantiles"]["levels"])
+        self.values = np.asarray(fit["cut_quantiles"]["values"])
+        self.risk = risk
+
+    def leave_before(self, hour: int, stay: int, steps: int) -> float:
+        """Chance that a car plugged in at `hour` with an announced stay of `stay` steps
+        leaves before step arrival + `steps` (ACNDepartureModel.sample())."""
+        if stay < 2 or steps <= 1:  # no early departure, or it always stays ≥ 1 step
+            return 0.0
+        k = stay - steps + 1  # smallest cut (steps) that leaves before the deadline
+        p_cut = 1.0 if k <= 1 else 1 - float(np.interp((k - 0.5) / stay, self.values, self.levels))
+        return self.p_by_hour[hour] * p_cut
+
+    def steps(self, hour: int, stay: int) -> int:
+        """Latest deadline (steps after plug-in, 1..stay) within the risk bound."""
+        best = 1  # leaving before step 1 is impossible (a car stays at least 1 step)
+        for d in range(2, stay + 1):  # the chance only grows with d
+            if self.leave_before(hour, stay, d) > self.risk:
+                break
+            best = d
+        return best
 
 
 class SafetyLayer:
     """Wrap a policy (same `reset` / `act` shape as every policy in this project)."""
 
     def __init__(self, policy, deadline: float = 0.5, cap: float | None = None,
-                 slack_steps: float = 1.0, deadline_by_hour: list[float] | None = None,
+                 slack_steps: float = 1.0, risk_deadline: RiskDeadline | None = None,
                  tag: str | None = None) -> None:  # fmt: skip
         if not 0 < deadline <= 1:
             raise ValueError("deadline must be a share of the announced stay in (0, 1]")
-        if deadline_by_hour is not None and (
-            len(deadline_by_hour) != 24 or not all(0 < d <= 1 for d in deadline_by_hour)
-        ):
-            raise ValueError("deadline_by_hour needs 24 shares in (0, 1]")
         self.policy = policy
         self.deadline = deadline
-        self.by_hour = deadline_by_hour  # None = the same `deadline` for every car
+        self.risk_deadline = risk_deadline  # None = the same `deadline` share for every car
         self.cap = cap
         self.slack = slack_steps  # start forcing this many steps early (rounding, losses)
         self.margin = 0.1  # extra share of a full-power step when forcing the last bit
@@ -92,14 +110,15 @@ class SafetyLayer:
         self.policy.reset(seed)
 
     def deadline_step(self, ev, env) -> int:
-        """Step by which the car must be at target: share of its ANNOUNCED stay."""
+        """Step by which the car must be at target: a share of its ANNOUNCED stay, or the
+        latest step within the risk bound (risk_deadline)."""
         stay = departure_seen(env, ev) - ev.time_of_arrival
-        share = self.deadline
-        if self.by_hour is not None:  # plug-in clock hour (EV2Gym start time + steps)
+        if self.risk_deadline is not None:  # plug-in clock hour (EV2Gym start time + steps)
             start = env.sim_starting_date
             minute = start.hour * 60 + start.minute + ev.time_of_arrival * env.timescale
-            share = self.by_hour[int(minute // 60) % 24]
-        return ev.time_of_arrival + math.ceil(share * stay)
+            hour = int(minute // 60) % 24
+            return ev.time_of_arrival + self.risk_deadline.steps(hour, stay)
+        return ev.time_of_arrival + math.ceil(self.deadline * stay)
 
     def act(self, obs: np.ndarray, env) -> np.ndarray:
         action = np.array(self.policy.act(obs, env), dtype=float).reshape(-1)
