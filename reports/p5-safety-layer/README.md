@@ -39,7 +39,7 @@ python scripts/make_figures.py --group "$(G PPO-Trusting trusting_s?)" --group "
 
 ## Results
 
-### 1. RiskAware + layer beats AFAP-target on every measure (λ ≥ 500)
+### 1. RiskAware + layer: AFAP-target's protection at lower cost and better score (λ ≥ 500), with more overload
 Test world 20 % early (0 % early in brackets); mean ± 95 % CI over 10 seeds.
 
 | Agent | λ | Score | Money €/day | Early leavers below 70 % | Overload penalty / day |
@@ -53,7 +53,7 @@ Test world 20 % early (0 % early in brackets); mean ± 95 % CI over 10 seeds.
 | Trusting + layer | 1000 | −50.7 ± 2.8 (−50.1) | −40.9 | 0.6 % | 9.4 |
 | Optimum-real (knows real departures) | 500 / 1000 | −25.8 / −27.0 | −23.6 / −25.7 | 0.6 % | — |
 
-- **Same protection as AFAP-target, 6–7 € per day cheaper, better score.** Every early leaver who can physically reach 80 % in time does (the remaining 0.6 % cannot, for any policy). At λ 1000 all 10 seeds score better than AFAP-target (worst seed −46.8 vs −48.5); at λ 500, 9 of 10.
+- **Same protection as AFAP-target, 6–7 € per day cheaper, better score; more transformer overload** (penalty 3.7 / 1.7 vs 0.3 per day at λ 500 / 1000, small next to the money). Every early leaver who can physically reach 80 % in time does (the remaining 0.6 % cannot, for any policy). At λ 1000 all 10 seeds score better than AFAP-target (worst seed −46.8 vs −48.5); at λ 500, 9 of 10.
 - **At λ 1000 the layer is free:** RiskAware + layer pays the same as RiskAware alone (−42.2 vs −42.1 €/day) but early leavers below 70 % drop from 7.7 % to 0.6 %. The score improves by +13.1 at 20 % early and +7.6 at 0 % early.
 - The score is now almost the same whether drivers leave early or not (−44.3 vs −43.6): early departures no longer hurt.
 
