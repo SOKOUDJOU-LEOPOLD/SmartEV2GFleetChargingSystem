@@ -22,10 +22,10 @@ training with early departures (RiskAware) buys more protection per euro.
 Writes to --out:
 - tradeoff.csv   one row per agent and λ: money per day and % of early leavers below
                  70 % (mean, 95 % CI, n over seeds) + AFAP-target / optimum references
-- dominance.csv  every (other agent's point, first agent's point) pair, for every agent
-                 after the first: difference in money and in % below 70 %, Welch t-test p
-                 for each, Holm-corrected over all tests, and whether the other agent is
-                 better on BOTH (significant after Holm)
+- dominance.csv  for every agent against every agent listed BEFORE it, every pair of
+                 their points (λ_a, λ_b): difference in money and in % below 70 %, Welch
+                 t-test p for each, Holm-corrected over all tests, and whether the later
+                 agent is better on BOTH (significant after Holm)
 - tradeoff.png   the curves
 """
 
@@ -111,20 +111,20 @@ def summarise(seeds: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
-def dominance(seeds: pd.DataFrame, base: str, other: str | list[str]) -> pd.DataFrame:
-    """Is `other` (each of them) at λ_a better on BOTH money and safety than `base` at λ_b?
+def dominance(seeds: pd.DataFrame, pairs: list[tuple[str, str]]) -> pd.DataFrame:
+    """For each (base, other) pair of agents: is `other` at λ_a better on BOTH money and
+    safety than `base` at λ_b, for every λ_a, λ_b?
 
     Runs at different λ are separate trainings, so seeds are not paired: Welch t-test
     (unequal variances). Holm correction over every test in the table. Ref: [R23], [R22]"""
     rows = []
-    for name in [other] if isinstance(other, str) else other:
-        for lam_o, o in seeds[seeds["agent"] == name].groupby("lambda_dep"):
+    for base, other in pairs:
+        for lam_o, o in seeds[seeds["agent"] == other].groupby("lambda_dep"):
             for lam_b, b in seeds[seeds["agent"] == base].groupby("lambda_dep"):
-                row = {"other": name, "lambda_other": lam_o, "base": base, "lambda_base": lam_b}
+                row = {"other": other, "lambda_other": lam_o, "base": base, "lambda_base": lam_b}
                 for m in ("money", "below70"):
-                    row[f"{m}_diff"] = (
-                        o[m].mean() - b[m].mean()
-                    )  # money: + better; below70: − better
+                    # money: + = other is cheaper; below70: − = other is safer
+                    row[f"{m}_diff"] = o[m].mean() - b[m].mean()
                     row[f"{m}_p"] = st.ttest_ind(o[m], b[m], equal_var=False).pvalue
                 rows.append(row)
     df = pd.DataFrame(rows)
@@ -176,7 +176,9 @@ def main() -> None:
     table.to_csv(args.out / "tradeoff.csv", index=False)
     results = {"tradeoff": table.round(4).to_dict(orient="records")}
     if len(agents) >= 2:
-        dom = dominance(seeds, agents[0], agents[1:])
+        # every agent against every agent listed before it (2nd vs 1st, 3rd vs 1st and 2nd, ...)
+        pairs = [(a, b) for i, a in enumerate(agents) for b in agents[i + 1 :]]
+        dom = dominance(seeds, pairs)
         dom.to_csv(args.out / "dominance.csv", index=False)
         results["dominance"] = dom.round(4).to_dict(orient="records")
         print(dom.round(4).to_string(index=False))
