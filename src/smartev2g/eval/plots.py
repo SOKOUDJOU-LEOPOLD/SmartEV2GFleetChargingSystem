@@ -223,6 +223,22 @@ def plot_learning(
     )
 
 
+def _lambda_labels(ax, lines: list[pd.DataFrame], min_gap: float = 0.07) -> None:
+    """λ next to each point (which penalty bought this point), skipping a point that is
+    closer than `min_gap` (share of the axis) to the last named point of its line."""
+    (x0, x1), (y0, y1) = ax.get_xlim(), ax.get_ylim()
+    for g in lines:
+        last = None
+        for _, r in g.iterrows():
+            x, y = (r["money_mean"] - x0) / (x1 - x0), (r["below70_mean"] - y0) / (y1 - y0)
+            if last is not None and abs(x - last[0]) < min_gap and abs(y - last[1]) < min_gap:
+                continue
+            ax.annotate(f"λ {r['lambda_dep']:g}", (r["money_mean"], r["below70_mean"]),
+                        xytext=(8, -12), textcoords="offset points",
+                        fontsize=7, color=TEXT_2)  # fmt: skip
+            last = (x, y)
+
+
 def plot_tradeoff(points: pd.DataFrame, agents: list[str], p_early: float, path: Path,
                   refs: pd.DataFrame | None = None) -> None:  # fmt: skip
     """Money-vs-safety curve: one line per agent through its λ_dep points.
@@ -232,16 +248,14 @@ def plot_tradeoff(points: pd.DataFrame, agents: list[str], p_early: float, path:
     AFAP-target (one point, it ignores λ) and the optimum planners at each λ."""
     _check_agents(agents)
     fig, ax = plt.subplots(figsize=(7.5, 5.2))
+    labels = []  # points to name with their λ, once the axis ranges are known
     for i, agent in enumerate(agents):
         g = points[points["agent"] == agent].sort_values("lambda_dep")
         color = SERIES_COLORS[i]
         ax.errorbar(g["money_mean"], g["below70_mean"], xerr=g["money_ci95"],
                     yerr=g["below70_ci95"], color=color, lw=2, marker="o", ms=7,
                     elinewidth=1, capsize=3, label=agent, zorder=3)  # fmt: skip
-        for _, r in g.iterrows():  # λ next to each point: which penalty bought this point
-            ax.annotate(f"λ {r['lambda_dep']:g}", (r["money_mean"], r["below70_mean"]),
-                        xytext=(8, -12), textcoords="offset points",
-                        fontsize=7, color=TEXT_2)  # fmt: skip
+        labels.append(g)
     if refs is not None:
         for style, policy in zip(
             REFERENCE_STYLES[:2], ("Optimum-real", "Optimum-announced"), strict=True
@@ -254,6 +268,7 @@ def plot_tradeoff(points: pd.DataFrame, agents: list[str], p_early: float, path:
         if len(afap):
             ax.plot(afap["money"].mean(), afap["below70"].mean(), ls="none", marker="D", ms=7,
                     color=TEXT_2, label="AFAP-target (rule)")  # fmt: skip
+    _lambda_labels(ax, labels)
     ax.annotate("better", xy=(0.97, 0.3), xytext=(0.84, 0.45), xycoords="axes fraction",
                 fontsize=8, color=TEXT_2,
                 arrowprops={"arrowstyle": "->", "color": TEXT_2})  # fmt: skip

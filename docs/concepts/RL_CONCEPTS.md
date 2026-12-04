@@ -65,6 +65,8 @@
 
 **Comparing separate groups of runs (Welch t-test).** When two groups do not share seeds (e.g. RiskAware at λ 500 vs Trusting at λ 1000, two separate trainings), we cannot pair them seed by seed. The Welch t-test compares the two averages and does not assume both groups are equally spread. `dominance.csv` (money-vs-safety curve) uses it, then Holm over all its tests. [R23]
 
+**Safety layer (action shielding).** A small hand-written rule sits between the agent and the chargers and overrides an action only when it would break a hard requirement (here: every car must reach its target by a set share of its announced stay). The agent still decides everything else. It turns a learned, "soft" habit into a guarantee, as a "shield" in safe RL does. `agents/safety.py`. [R24]
+
 **Heuristic baseline (AFAP).** A fixed hand-written rule: charge every car as fast as possible. Very safe for drivers, but ignores prices and V2G. [R1]
 
 **Hedging.** Playing it safe against a risk you cannot see — here, keeping extra charge or selling less energy to the grid as the announced departure gets close.
@@ -120,5 +122,6 @@
 | R21 | A. Rajeswaran et al., "Learning Complex Dexterous Manipulation with Deep Reinforcement Learning and Demonstrations," RSS 2018 (pre-train on demonstrations, then policy-gradient RL). arXiv:1709.10087 |
 | R22 | S. Holm, "A Simple Sequentially Rejective Multiple Test Procedure," Scandinavian Journal of Statistics, 1979. |
 | R23 | B. L. Welch, "The generalization of 'Student's' problem when several different population variances are involved," Biometrika, 1947. |
+| R24 | M. Alshiekh et al., "Safe Reinforcement Learning via Shielding," AAAI 2018. arXiv:1708.08611 |
 
 R1–R10 match the numbering of the [literature review](../proposal/Literature_Review.md).

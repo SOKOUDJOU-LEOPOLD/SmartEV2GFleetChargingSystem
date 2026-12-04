@@ -87,6 +87,21 @@ Across λ_dep 200–2000, every PPO-Trusting point except its cheapest (λ 200) 
 ### 3.5 How it hedges (from `reports/p4-arrival/` hedging figures)
 RiskAware sells less early in the stay and fills each car sooner, holding about +4 points (λ 500) to +7.5 points (λ 1000) above target in the window where early leavers drive off, while Trusting sits at or below target. PPO-Oracle keeps no buffer: it knows who leaves early, so the buffer is a response to hidden information, not a generally better charging habit.
 
+### 3.6 A safety layer on top of PPO (from `reports/p5-safety-layer/`)
+A rule that corrects PPO's action for each car at test time only (no retraining), using only the **announced** departure (`src/smartev2g/agents/safety.py`, "action shielding" from safe RL): every car must be at 80 % by a share `d` of its announced stay (charging is forced if needed), after that it may only sell energy above 80 %, and it is never charged more than 3 points above 80 %.
+
+| 20 % early, real charging need (synthetic rule) | Score | Money (€/day) | Early leavers below 70 % |
+|---|---|---|---|
+| AFAP-target | −48.4 | −47.9 | 0.6 % |
+| RiskAware p0.2, λ 500 | −50.3 ± 2.1 | −35.3 | 11.8 % |
+| **RiskAware p0.2 + layer (d 0.5), λ 500** | **−44.8 ± 1.8** | −40.9 | **0.6 %** |
+| **RiskAware p0.2 + layer (d 0.5), λ 1000** | **−44.3 ± 0.9** | −42.2 | **0.6 %** |
+| PPO-Trusting + layer (d 0.5), λ 500 | −53.6 ± 3.4 | −40.1 | 0.6 % |
+
+- **With the synthetic rule, RiskAware + layer improves cost and score at AFAP-target's driver protection:** 6–7 € per day cheaper, better score (10/10 seeds at λ 1000, 9/10 at λ 500), but higher overload penalties (3.7 / 1.7 vs 0.3 per day at λ 500 / 1000, still small next to the money). The learned hedge matters: Trusting + layer overloads the transformer more (penalty 13.3 vs RiskAware's 3.7 per day at λ 500), because the forced charging of its late-planned cars piles up, and scores worse than AFAP-target (−53.6 vs −48.4).
+- **On real ACN departures (Phase 6) the half-stay deadline fails** (13.5 % below 70 %): real early leavers often leave before mid-stay. Only a deadline at about 0.1 of the stay protects them; then PPO + layer reaches the physical floor (4.9 %, the same as AFAP-target and the perfect planner) and **beats AFAP-target on 10/10 seeds, but only by 1–2 points per day** (λ 500: −50.3 vs −52.1), and Trusting + layer does as well as RiskAware + layer. A looser cap or a deadline per plug-in hour does not help (`reports/p5-safety-layer/` Section 4).
+- So the layer turns PPO's soft protection into a hard guarantee; how much money is left for the learned policy depends on how early real drivers leave.
+
 ## 4. Limitations (must appear in the final report)
 - **Without help, PPO does not beat the charge-to-target rule when almost no driver may be left short** (Section 3.6 shows a safety layer that does). In score, PPO is about level with AFAP-target at λ 500 (20 % early, real charging need: RiskAware −50.3 ± 2.1 vs −48.4) and loses at λ ≥ 1000; at λ 2000 AFAP-target is both cheaper and safer than RiskAware.
 - **PPO is far from the perfect planner:** about 19–20 points per day below Optimum-real at 0 % early; doubling training to 12M steps gains at most ~1.5 points, so training length is not the bottleneck.

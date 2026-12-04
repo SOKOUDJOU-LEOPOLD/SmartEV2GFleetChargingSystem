@@ -16,6 +16,7 @@
 - [x] Map ACN time scale to EV2Gym timesteps; document in an ADR (ADR-0009)
 - [x] Re-run key Phase 4 comparison (PPO-Trusting vs PPO-RiskAware vs Oracle) with the empirical model (40 runs on HPRC, `configs/sweeps/p6_acn.yaml`; RiskAware-ACN +12.9/day over synthetic-trained RiskAware on real departures, 10/10 seeds)
 - [x] Figures: empirical ΔT histogram, p_early(t) curve (`reports/p6-acn/departures.png`, `by_hour.png`)
+- [x] Safety layer (Phase 5) on real departures, Deliverable 1 models, test time only (Leopold, [`reports/p5-safety-layer/`](../../reports/p5-safety-layer/README.md) Section 4): needs a deadline at ~0.1 of the stay; then beats AFAP-target on every seed by 1–2 points/day
 
 ## Exit criteria
 - Empirical model integrated and tested; key comparison reproduced.
