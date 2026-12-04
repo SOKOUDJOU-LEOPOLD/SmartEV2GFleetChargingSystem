@@ -1,0 +1,28 @@
+# Phase 6 follow-up: the money-vs-safety trade-off on REAL departures. Only λ_dep 500
+# was trained on ACN departures (configs/sweeps/p6_acn.yaml); here RiskAware-ACN is
+# trained at λ 1000 and 2000 so its curve can be compared with PPO-Trusting's (which
+# needs no retraining: it never sees early departures; the existing
+# results/*_p4-arrival-lam{1000,2000}-trusting_s? models are tested with --acn-scale).
+# Same setup otherwise: real charging need (p4_arrival.yaml), ACN departures by plug-in
+# hour in training, Optimum-announced warm start, 10 seeds.
+#
+#   setsid nohup .venv/bin/python scripts/sweep.py configs/sweeps/p6_acn_tradeoff.yaml \
+#       > results/logs/p6-acn-tradeoff.log 2>&1 < /dev/null &
+
+name: p6-acn-tradeoff
+config: configs/experiments/p4_arrival.yaml
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+max_parallel: 7 # shared server: 7 runs × ~17 processes ≈ 120 cores
+cleanup_wandb: true
+evaluate:
+  p_early: [0, 0.2]
+  acn_scale: [0.5, 1.0]
+  trajectories: true
+
+grid:
+  lambda:
+    - {label: lam1000, set: {env.reward_kwargs.lambda_dep: 1000.0}}
+    - {label: lam2000, set: {env.reward_kwargs.lambda_dep: 2000.0}}
+  agent:
+    - label: riskaware-acn
+      set: {agent: PPO-RiskAware, env.departures: {model: acn, by_hour: true, p_scale: 1.0}}

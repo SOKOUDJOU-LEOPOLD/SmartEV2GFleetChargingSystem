@@ -84,3 +84,38 @@ def test_dayahead_prices_follow_the_publication_rule():
     lax = make_env(seed=2_000_000, state_function="V2G_profit_max_laxity", charging_target=0.8)
     lax_obs, _ = lax.reset(seed=2_000_000)
     np.testing.assert_array_equal(seen[0][-80:], lax_obs[-80:])
+
+
+def test_arrival_observation_adds_plug_in_time_per_car():
+    """The arrival observation = the day-ahead one + per port (steps since plug-in,
+    plug-in clock hour); everything else identical, empty ports all zeros."""
+    ahead, arr = "V2G_profit_max_laxity_dayahead", "V2G_profit_max_laxity_dayahead_arrival"
+    a = make_env(seed=DAY, state_function=ahead, charging_target=0.8)
+    b = make_env(seed=DAY, state_function=arr, charging_target=0.8)
+    oa, _ = a.reset(seed=DAY)
+    ob, _ = b.reset(seed=DAY)
+    head = 2 + 96 + 1
+    assert len(observation_names(b, arr)) == ob.shape[0] == head + 6 * 20
+    rng = np.random.default_rng(0)
+    seen_car = False
+    for _ in range(60):
+        ports_a = oa[head:].reshape(20, 4)
+        ports_b = ob[head:].reshape(20, 6)
+        np.testing.assert_allclose(ob[:head], oa[:head])
+        np.testing.assert_allclose(ports_b[:, :4], ports_a)
+        env = b.unwrapped
+        k = 0
+        for cs in env.charging_stations:
+            for ev in cs.evs_connected:
+                if ev is None:
+                    assert ports_b[k, 4] == ports_b[k, 5] == 0
+                else:
+                    seen_car = True
+                    assert ports_b[k, 4] == env.current_step - ev.time_of_arrival
+                    # env starts at 05:00, 15-min steps
+                    assert ports_b[k, 5] == (5 + ev.time_of_arrival / 4) % 24
+                k += 1
+        act = rng.uniform(-1, 1, 20)
+        oa, *_ = a.step(act)
+        ob, *_ = b.step(act)
+    assert seen_car

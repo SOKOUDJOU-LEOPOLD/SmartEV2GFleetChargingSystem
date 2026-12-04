@@ -147,7 +147,7 @@ def test_tradeoff_summary_and_dominance():
     points = mt.summarise(seeds)
     row = points[(points["agent"] == "B") & (points["lambda_dep"] == 1.0)].iloc[0]
     assert row["money_mean"] == pytest.approx(-12 + 0.25) and row["n_seeds"] == 6
-    dom = mt.dominance(seeds, "A", "B")
+    dom = mt.dominance(seeds, [("A", "B")])
     assert len(dom) == 4  # every (B point, A point) pair
     both = dom[dom["better_on_both"]]
     # only B at λ 1 vs A at λ 2 is better on both money (+8) and safety (−10)
@@ -164,3 +164,44 @@ def test_tradeoff_figure_is_written(tmp_path):
     ])  # fmt: skip
     plots.plot_tradeoff(points, ["A", "B"], 0.2, tmp_path / "t.png", refs)
     assert (tmp_path / "t.png").stat().st_size > 0
+
+
+def test_tradeoff_dominance_for_several_pairs():
+    """Several (base, other) pairs in one table, Holm over all tests together."""
+    seeds = tradeoff_seeds()
+    seeds = pd.concat([seeds, seeds[seeds["agent"] == "B"].assign(agent="C")])
+    dom = mt.dominance(seeds, [("A", "B"), ("A", "C"), ("B", "C")])
+    assert len(dom) == 12
+    both = dom[dom["better_on_both"]]
+    # C is a copy of B: the same single win over A, and never better than B
+    assert sorted(zip(both["base"], both["other"], strict=True)) == [("A", "B"), ("A", "C")]
+    alone = mt.dominance(seeds, [("A", "B")])
+    assert (dom["money_p_holm"].iloc[:4].to_numpy() >= alone["money_p_holm"].to_numpy()).all()
+
+
+def acn_run(folder, seed: int, money: float) -> None:
+    """Run folder with only its ACN test files (eval_acn/), like evaluate_model.py
+    --acn-scale writes them: 4 early leavers, `seed` of them below 70 %."""
+    acn = folder / "eval_acn"
+    acn.mkdir(parents=True)
+    pd.DataFrame({"test_acn_scale": [0.5, 1.0], "total_profits": [money + 5, money]}).to_csv(
+        acn / "test_acn_summary.csv", index=False
+    )
+    soc = [0.5] * seed + [0.9] * (4 - seed)
+    cars = {"early": [True] * 4 + [False], "soc_final": soc + [0.8], "below_target": [False] * 5}
+    pd.DataFrame(cars).to_csv(acn / "test_acn1_evs.csv", index=False)
+
+
+def test_tradeoff_reads_the_acn_world(tmp_path):
+    """--acn-scale 1: money from the test_acn_scale == 1 row, cars from test_acn1_evs."""
+    world = mt.World(acn_scale=1.0)
+    assert world.tag == "acn1" and "ACN" in world.title
+    runs = []
+    for seed in (1, 2):
+        acn_run(tmp_path / f"run_s{seed}", seed, money=-40 - seed)
+        runs.append(tmp_path / f"run_s{seed}")
+    df = mt.per_seed(runs, world)
+    assert list(df["money"]) == [-41, -42]
+    assert list(df["below70"]) == [25.0, 50.0]  # 1 and 2 of 4 early leavers
+    synthetic = mt.World(0.2)  # default world unchanged
+    assert (synthetic.tag, synthetic.column) == ("p0.2", "test_p_early")

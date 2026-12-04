@@ -120,3 +120,46 @@ def V2G_profit_max_laxity_dayahead_oracle(env, *args) -> np.ndarray:  # noqa: N8
     REAL departure (it "knows" who leaves early). Upper reference for the learning
     agents (Phase 4); the exact ceiling is Optimum-real (eval/optimum.py)."""
     return V2G_profit_max_laxity_dayahead(env, real_departures=True)
+
+
+# --- Plug-in time per car (Phase 6/7: time-of-day risk) ---
+# Real drivers' early-leave risk depends on the hour they PLUG IN (ACN-Data: 22–28 %
+# for morning arrivals vs 49–56 % for afternoon ones, ADR-0009), and on how far into
+# its announced stay a car already is. The observations above give neither: only the
+# current step t and the steps LEFT until the announced departure. So we add, per car:
+# - since_arrival: steps since it plugged in (with t_dep: share of the stay done);
+# - arrival_hour: clock hour of plug-in (e.g. 9.25 = 09:15), from the start time.
+# Both are known to a real site (the charger logs the plug-in), so nothing hidden leaks.
+PORT_FEATURES_ARRIVAL = PORT_FEATURES_LAXITY + ["since_arrival", "arrival_hour"]
+
+
+def arrival_hour(env, ev) -> float:
+    """Clock hour (0..24) when `ev` plugged in."""
+    start = env.sim_starting_date
+    minutes = start.hour * 60 + start.minute + ev.time_of_arrival * env.timescale
+    return (minutes / 60) % 24
+
+
+def V2G_profit_max_laxity_dayahead_arrival(env, *args) -> np.ndarray:  # noqa: N802
+    """V2G_profit_max_laxity_dayahead + since_arrival and arrival_hour per port.
+
+    Layout: [t, P_prev, price_0..95, n_known, then per port: soc, t_dep, steps_needed,
+    laxity, since_arrival, arrival_hour] (20 ports -> 219 numbers). Empty port -> zeros.
+    """
+    base = V2G_profit_max_laxity_dayahead(env)
+    head = 2 + DAYAHEAD_HORIZON + 1  # [t, P_prev, 96 prices, n_known]
+    n = len(PORT_FEATURES_LAXITY)
+    t = env.current_step
+    parts, k = [base[:head]], 0
+    for tr in env.transformers:  # same port order as V2G_profit_max_laxity
+        for cs in env.charging_stations:
+            if cs.connected_transformer != tr.id:
+                continue
+            for ev in cs.evs_connected:
+                port = base[head + k * n : head + (k + 1) * n]
+                extra = (
+                    [0.0, 0.0] if ev is None else [t - ev.time_of_arrival, arrival_hour(env, ev)]
+                )
+                parts.append(np.concatenate([port, extra]))
+                k += 1
+    return np.hstack(parts).astype(np.float64)

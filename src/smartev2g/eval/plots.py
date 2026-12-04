@@ -240,12 +240,13 @@ def _lambda_labels(ax, lines: list[pd.DataFrame], min_gap: float = 0.07) -> None
 
 
 def plot_tradeoff(points: pd.DataFrame, agents: list[str], p_early: float, path: Path,
-                  refs: pd.DataFrame | None = None) -> None:  # fmt: skip
+                  refs: pd.DataFrame | None = None, title: str | None = None) -> None:  # fmt: skip
     """Money-vs-safety curve: one line per agent through its λ_dep points.
 
     x = money per day (right = cheaper), y = % of early leavers below 70 % (down = safer),
     so the best corner is bottom-right. Error bars: 95 % CI over seeds. Grey references:
-    AFAP-target (one point, it ignores λ) and the optimum planners at each λ."""
+    AFAP-target (one point, it ignores λ) and the optimum planners at each λ. `title`
+    names another test world (default: the synthetic one with share `p_early`)."""
     _check_agents(agents)
     fig, ax = plt.subplots(figsize=(7.5, 5.2))
     labels = []  # points to name with their λ, once the axis ranges are known
@@ -274,7 +275,7 @@ def plot_tradeoff(points: pd.DataFrame, agents: list[str], p_early: float, path:
                 arrowprops={"arrowstyle": "->", "color": TEXT_2})  # fmt: skip
     ax.set_ylabel("Early leavers driving off below 70 % (%)", fontsize=8, color=TEXT_2)
     ax.grid(axis="x", color=GRID, lw=0.8)
-    _style(ax, f"Test world: {p_early:.0%} of drivers leave early without warning",
+    _style(ax, title or f"Test world: {p_early:.0%} of drivers leave early without warning",
            "Money per day (€, higher = cheaper charging)")  # fmt: skip
     ax.legend(frameon=False, fontsize=8, loc="upper left", labelcolor=TEXT)
     _save(fig, path, "Money vs driver protection across penalty weights λ_dep "
