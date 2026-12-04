@@ -17,6 +17,8 @@
 - [x] Re-run key Phase 4 comparison (PPO-Trusting vs PPO-RiskAware vs Oracle) with the empirical model (40 runs on HPRC, `configs/sweeps/p6_acn.yaml`; RiskAware-ACN +12.9/day over synthetic-trained RiskAware on real departures, 10/10 seeds)
 - [x] Figures: empirical ΔT histogram, p_early(t) curve (`reports/p6-acn/departures.png`, `by_hour.png`)
 - [x] Safety layer (Phase 5) on real departures, Deliverable 1 models, test time only (Leopold, [`reports/p5-safety-layer/`](../../reports/p5-safety-layer/README.md) Section 4): needs a deadline at ~0.1 of the stay; then beats AFAP-target on every seed by 1–2 points/day
+- [x] Money-vs-protection curve on real departures (Leopold, [`reports/p6-acn-tradeoff/`](../../reports/p6-acn-tradeoff/README.md); RiskAware-ACN trained at λ 1000 / 2000, `configs/sweeps/p6_acn_tradeoff.yaml`): training on the real risk buys the most protection per euro (RiskAware-ACN λ 500 better on both than Trusting λ 2000 and RiskAware p0.2 λ 1000), but without the safety layer no PPO point reaches AFAP-target's 4.9 %
+- [x] Plug-in time in the observation (Leopold, `configs/sweeps/p6_acn_arrival.yaml`, observation `V2G_profit_max_laxity_dayahead_arrival`): negative, −5.8 ± 2.9 score/day on ACN 1× (0/10 seeds), same protection, 5 €/day more expensive; cause not investigated
 
 ## Exit criteria
 - Empirical model integrated and tested; key comparison reproduced.
