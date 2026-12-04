@@ -1,0 +1,398 @@
+{
+  "run_id": "training_curves_run_info",
+  "script": "scripts/make_training_curves.py",
+  "args": {
+    "runs": [
+      "20261122-200930_p4-arrival-lam500-trusting_s0",
+      "20261122-200930_p4-arrival-lam500-trusting_s1",
+      "20261122-200930_p4-arrival-lam500-trusting_s2",
+      "20261122-200930_p4-arrival-lam500-trusting_s3",
+      "20261122-200930_p4-arrival-lam500-trusting_s4",
+      "20261122-200930_p4-arrival-lam500-trusting_s5",
+      "20261122-200930_p4-arrival-lam500-trusting_s6",
+      "20261122-200930_p4-arrival-lam500-trusting_s7",
+      "20261122-200930_p4-arrival-lam500-trusting_s8",
+      "20261122-200930_p4-arrival-lam500-trusting_s9",
+      "20261122-205845_p4-arrival-lam500-riskaware-p0.2_s2",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s0",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s1",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s3",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s4",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s5",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s6",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s7",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s8",
+      "20261122-205846_p4-arrival-lam500-riskaware-p0.2_s9",
+      "20261122-200801_p4-arrival-lam500-oracle-p0.2_s0",
+      "20261122-200801_p4-arrival-lam500-oracle-p0.2_s1",
+      "20261122-200801_p4-arrival-lam500-oracle-p0.2_s2",
+      "20261122-205843_p4-arrival-lam500-oracle-p0.2_s3",
+      "20261122-205844_p4-arrival-lam500-oracle-p0.2_s4",
+      "20261122-211217_p4-arrival-lam500-oracle-p0.2_s5",
+      "20261122-211246_p4-arrival-lam500-oracle-p0.2_s6",
+      "20261122-211417_p4-arrival-lam500-oracle-p0.2_s7",
+      "20261122-220927_p4-arrival-lam500-oracle-p0.2_s8",
+      "20261122-221128_p4-arrival-lam500-oracle-p0.2_s9"
+    ],
+    "agent": [
+      "PPO-Trusting=results/*_p4-arrival-lam500-trusting_s?",
+      "RiskAware p0.2=results/*_p4-arrival-lam500-riskaware-p0.2_s?",
+      "PPO-Oracle=results/*_p4-arrival-lam500-oracle-p0.2_s?"
+    ],
+    "out": "reports/deliverable1"
+  },
+  "config_path": "results/20261122-200930_p4-arrival-lam500-trusting_s0/config_resolved.yaml",
+  "config": {
+    "name": "p4-arrival",
+    "agent": "PPO-Trusting",
+    "agent_design": "site",
+    "env": {
+      "config": "configs/env/v2g_profitmax_20port.yaml",
+      "state_function": "V2G_profit_max_laxity_dayahead",
+      "reward_function": "squared_shortfall",
+      "reward_kwargs": {
+        "lambda_dep": 500.0,
+        "lambda_over": 0.1
+      },
+      "charging_target": 0.8,
+      "arrival_rule": "target",
+      "departures": null
+    },
+    "scenarios": "configs/eval/scenarios_val30.yaml",
+    "training": {
+      "total_timesteps": 6000000,
+      "n_envs": 16,
+      "device": "cpu",
+      "torch_threads": 1,
+      "normalize_obs": true,
+      "normalize_reward": true,
+      "eval_every_steps": 50000,
+      "checkpoint_every_steps": 100000
+    },
+    "ppo": {
+      "learning_rate": 0.0001,
+      "n_steps": 448,
+      "batch_size": 2048,
+      "n_epochs": 5,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "clip_range": 0.2,
+      "target_kl": null,
+      "ent_coef": 0.0,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5,
+      "policy_kwargs": {
+        "net_arch": [
+          256,
+          256
+        ],
+        "log_std_init": 0.0
+      }
+    },
+    "logging": {
+      "wandb": "online",
+      "project": "smartev2g"
+    },
+    "pretrain": {
+      "expert": "optimum-announced",
+      "days": 2000,
+      "first_day": 900000,
+      "workers": 32,
+      "epochs": 60,
+      "batch_size": 4096,
+      "learning_rate": 0.001,
+      "log_std": -1.0,
+      "critic": true
+    },
+    "variant": "lam500-trusting",
+    "seed": 0
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "git": {
+    "commit": "45f0c841f75f626fbef5a952697d45319440e758",
+    "branch": "leopold/docs/p5-closing",
+    "dirty": false
+  },
+  "packages": {
+    "ev2gym": "2.0.0",
+    "gymnasium": "1.4.0",
+    "stable-baselines3": "2.9.2",
+    "sb3-contrib": "2.9.2",
+    "torch": "2.15.0",
+    "numpy": "2.4.6",
+    "pandas": "2.3.3"
+  },
+  "hardware": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu": "AMD EPYC 9554 64-Core Processor",
+    "cpu_count": 256,
+    "gpus": [
+      "NVIDIA H100 NVL",
+      "NVIDIA H100 NVL",
+      "NVIDIA H100 NVL",
+      "NVIDIA H100 NVL"
+    ]
+  },
+  "start_time": "2026-12-04T06:28:49",
+  "agent_configs": {
+    "PPO-Trusting": {
+      "config": {
+        "name": "p4-arrival",
+        "agent": "PPO-Trusting",
+        "agent_design": "site",
+        "env": {
+          "config": "configs/env/v2g_profitmax_20port.yaml",
+          "state_function": "V2G_profit_max_laxity_dayahead",
+          "reward_function": "squared_shortfall",
+          "reward_kwargs": {
+            "lambda_dep": 500.0,
+            "lambda_over": 0.1
+          },
+          "charging_target": 0.8,
+          "arrival_rule": "target",
+          "departures": null
+        },
+        "scenarios": "configs/eval/scenarios_val30.yaml",
+        "training": {
+          "total_timesteps": 6000000,
+          "n_envs": 16,
+          "device": "cpu",
+          "torch_threads": 1,
+          "normalize_obs": true,
+          "normalize_reward": true,
+          "eval_every_steps": 50000,
+          "checkpoint_every_steps": 100000
+        },
+        "ppo": {
+          "learning_rate": 0.0001,
+          "n_steps": 448,
+          "batch_size": 2048,
+          "n_epochs": 5,
+          "gamma": 0.99,
+          "gae_lambda": 0.95,
+          "clip_range": 0.2,
+          "target_kl": null,
+          "ent_coef": 0.0,
+          "vf_coef": 0.5,
+          "max_grad_norm": 0.5,
+          "policy_kwargs": {
+            "net_arch": [
+              256,
+              256
+            ],
+            "log_std_init": 0.0
+          }
+        },
+        "logging": {
+          "wandb": "online",
+          "project": "smartev2g"
+        },
+        "pretrain": {
+          "expert": "optimum-announced",
+          "days": 2000,
+          "first_day": 900000,
+          "workers": 32,
+          "epochs": 60,
+          "batch_size": 4096,
+          "learning_rate": 0.001,
+          "log_std": -1.0,
+          "critic": true
+        },
+        "variant": "lam500-trusting"
+      },
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    "RiskAware p0.2": {
+      "config": {
+        "name": "p4-arrival",
+        "agent": "PPO-RiskAware",
+        "agent_design": "site",
+        "env": {
+          "config": "configs/env/v2g_profitmax_20port.yaml",
+          "state_function": "V2G_profit_max_laxity_dayahead",
+          "reward_function": "squared_shortfall",
+          "reward_kwargs": {
+            "lambda_dep": 500.0,
+            "lambda_over": 0.1
+          },
+          "charging_target": 0.8,
+          "arrival_rule": "target",
+          "departures": {
+            "p_early": 0.2,
+            "cut_min": 0.1,
+            "cut_max": 0.5
+          }
+        },
+        "scenarios": "configs/eval/scenarios_val30.yaml",
+        "training": {
+          "total_timesteps": 6000000,
+          "n_envs": 16,
+          "device": "cpu",
+          "torch_threads": 1,
+          "normalize_obs": true,
+          "normalize_reward": true,
+          "eval_every_steps": 50000,
+          "checkpoint_every_steps": 100000
+        },
+        "ppo": {
+          "learning_rate": 0.0001,
+          "n_steps": 448,
+          "batch_size": 2048,
+          "n_epochs": 5,
+          "gamma": 0.99,
+          "gae_lambda": 0.95,
+          "clip_range": 0.2,
+          "target_kl": null,
+          "ent_coef": 0.0,
+          "vf_coef": 0.5,
+          "max_grad_norm": 0.5,
+          "policy_kwargs": {
+            "net_arch": [
+              256,
+              256
+            ],
+            "log_std_init": 0.0
+          }
+        },
+        "logging": {
+          "wandb": "online",
+          "project": "smartev2g"
+        },
+        "pretrain": {
+          "expert": "optimum-announced",
+          "days": 2000,
+          "first_day": 900000,
+          "workers": 32,
+          "epochs": 60,
+          "batch_size": 4096,
+          "learning_rate": 0.001,
+          "log_std": -1.0,
+          "critic": true
+        },
+        "variant": "lam500-riskaware-p0.2"
+      },
+      "seeds": [
+        2,
+        0,
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    "PPO-Oracle": {
+      "config": {
+        "name": "p4-arrival",
+        "agent": "PPO-Oracle",
+        "agent_design": "site",
+        "env": {
+          "config": "configs/env/v2g_profitmax_20port.yaml",
+          "state_function": "V2G_profit_max_laxity_dayahead_oracle",
+          "reward_function": "squared_shortfall",
+          "reward_kwargs": {
+            "lambda_dep": 500.0,
+            "lambda_over": 0.1
+          },
+          "charging_target": 0.8,
+          "arrival_rule": "target",
+          "departures": {
+            "p_early": 0.2,
+            "cut_min": 0.1,
+            "cut_max": 0.5
+          }
+        },
+        "scenarios": "configs/eval/scenarios_val30.yaml",
+        "training": {
+          "total_timesteps": 6000000,
+          "n_envs": 16,
+          "device": "cpu",
+          "torch_threads": 1,
+          "normalize_obs": true,
+          "normalize_reward": true,
+          "eval_every_steps": 50000,
+          "checkpoint_every_steps": 100000
+        },
+        "ppo": {
+          "learning_rate": 0.0001,
+          "n_steps": 448,
+          "batch_size": 2048,
+          "n_epochs": 5,
+          "gamma": 0.99,
+          "gae_lambda": 0.95,
+          "clip_range": 0.2,
+          "target_kl": null,
+          "ent_coef": 0.0,
+          "vf_coef": 0.5,
+          "max_grad_norm": 0.5,
+          "policy_kwargs": {
+            "net_arch": [
+              256,
+              256
+            ],
+            "log_std_init": 0.0
+          }
+        },
+        "logging": {
+          "wandb": "online",
+          "project": "smartev2g"
+        },
+        "pretrain": {
+          "expert": "optimum-real",
+          "days": 2000,
+          "first_day": 900000,
+          "workers": 32,
+          "epochs": 60,
+          "batch_size": 4096,
+          "learning_rate": 0.001,
+          "log_std": -1.0,
+          "critic": true
+        },
+        "variant": "lam500-oracle-p0.2"
+      },
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    }
+  },
+  "end_time": "2026-12-04T06:28:50",
+  "wall_clock_s": 2.53,
+  "results": {
+    "n_runs": 30
+  }
+}

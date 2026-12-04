@@ -2,7 +2,7 @@
 
 **Goal:** a clean, organized repo that anyone (human or AI agent) can clone, set up and contribute to following the same rules.
 
-**Status:** 🟢 Done (waiting for PR review/merge + branch protection)
+**Status:** ✅ Done
 
 ## Branches
 | Branch | Content |
@@ -25,7 +25,7 @@
 - [x] `.github/workflows/ci.yml`, PR template, issue template
 - [x] `.pre-commit-config.yaml`
 - [x] Create local `.venv`, install, verify imports, pin versions
-- [ ] (User) enable branch protection on `main` in GitHub settings: require PR + green CI
+- [x] (User) enable branch protection on `main` in GitHub settings: require PR + green CI (ruleset `protect-main`: PR required, `lint-and-test` must pass on an up-to-date branch, linear history, no force-push / deletion)
 
 ## Exit criteria
 - Fresh clone → `uv venv --python 3.12 .venv && uv pip install -r requirements.txt -r requirements-dev.txt && uv pip install -e .` → `pytest` and `ruff check .` pass. ✅ verified 2026-11-17 (11 tests pass in a fresh venv)

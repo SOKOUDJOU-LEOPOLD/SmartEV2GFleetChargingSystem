@@ -2,7 +2,7 @@
 
 **Goal:** prove the training pipeline works on the *unmodified* EV2Gym before we change anything ("simplest possible first result", proposal §12).
 
-**Status:** ✅ Done (pending merge of `leopold/exp/p1-sanity-ppo`) · **Milestone tag:** `v0.1-pipeline`
+**Status:** ✅ Done · **Milestone tag:** `v0.1-pipeline`
 
 ## Branches
 | Branch | Content |

@@ -102,6 +102,12 @@ A rule that corrects PPO's action for each car at test time only (no retraining)
 - **On real ACN departures (Phase 6) the half-stay deadline fails** (13.5 % below 70 %): real early leavers often leave before mid-stay. Only a deadline at about 0.1 of the stay protects them; then PPO + layer reaches the physical floor (4.9 %, the same as AFAP-target and the perfect planner) and **beats AFAP-target on 10/10 seeds, but only by 1–2 points per day** (λ 500: −50.3 vs −52.1), and Trusting + layer does as well as RiskAware + layer. A looser cap or a deadline per plug-in hour does not help (`reports/p5-safety-layer/` Section 4).
 - So the layer turns PPO's soft protection into a hard guarantee; how much money is left for the learned policy depends on how early real drivers leave.
 
+### 3.7 Training is healthy (`training_curves.png`, `training_curves.csv`)
+Training reward and PPO's own diagnostics for the λ 500 agents of the real-charging-need world (10 seeds each, `scripts/make_training_curves.py`):
+- **Training reward** rises for about 2M steps, then flattens for every agent. RiskAware's is lower only because its own training world has early leavers (compare agents on the test worlds, not here).
+- **Value loss** falls to almost zero and **explained variance** reaches about 0.97: the critic predicts the day's outcome well.
+- **Approx. KL** stays around 0.02 (small, stable policy updates) and the **entropy** decreases slowly (less exploration as training goes on): no sign of instability or collapse, for any agent or seed.
+
 ## 4. Limitations (must appear in the final report)
 - **Without help, PPO does not beat the charge-to-target rule when almost no driver may be left short** (Section 3.6 shows a safety layer that does). In score, PPO is about level with AFAP-target at λ 500 (20 % early, real charging need: RiskAware −50.3 ± 2.1 vs −48.4) and loses at λ ≥ 1000; at λ 2000 AFAP-target is both cheaper and safer than RiskAware.
 - **PPO is far from the perfect planner:** about 19–20 points per day below Optimum-real at 0 % early; doubling training to 12M steps gains at most ~1.5 points, so training length is not the bottleneck.
