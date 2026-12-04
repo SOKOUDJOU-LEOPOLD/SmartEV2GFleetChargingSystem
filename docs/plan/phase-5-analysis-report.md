@@ -2,7 +2,7 @@
 
 **Goal:** a clear, seed-robust answer to the main hypothesis.
 
-**Status:** 🟢 Analysis and write-up done ([`reports/deliverable1/`](../../reports/deliverable1/README.md)); waiting for the gate (both teammates agree) and the `v1.0-deliverable1` tag · **Milestone tag:** `v1.0-deliverable1`
+**Status:** ✅ Done (2026-12-04): analysis and write-up ([`reports/deliverable1/`](../../reports/deliverable1/README.md)); gate passed, both teammates agree; tagged `v1.0-deliverable1` · **Milestone tag:** `v1.0-deliverable1`
 
 ## Branch
 `<name>/docs/p5-results-analysis`
@@ -23,6 +23,6 @@
 
 ## GATE to the stretch goal
 - [x] Hypothesis answered clearly (positive or negative), robust across seeds and λ (yes: Deliverable 1 Sections 1 and 3; 10/10 seeds, λ 200–2000, reproduced on HPRC in Phase 6)
-- [ ] Both teammates agree results are solid
+- [x] Both teammates agree results are solid (Yeshas and Leopold, 2026-12-04)
 
 If not: iterate (Δ distribution, λ range, training length, hyperparameters) and re-run Phase 4.

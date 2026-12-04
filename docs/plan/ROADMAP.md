@@ -43,8 +43,8 @@ R_t = R_economic,t  −  λ_overload · max(0, P_total,t − P_max)²  −  λ_d
 | 2 | Reward + UnexpectedDepartureWrapper + Oracle | The core contribution, fully tested | `v0.2-wrapper` | ✅ Done | [phase-2](phase-2-wrapper-reward.md) |
 | 3 | Training, logging & evaluation infrastructure | Every metric logged (CSV + wandb) | — | ✅ Done | [phase-3](phase-3-train-eval-infra.md) |
 | 4 | Main experiments | Full grid: agents × λ × seeds × test worlds | — | ✅ Done | [phase-4](phase-4-main-experiments.md) |
-| 5 | Analysis & Deliverable 1 report | Solid, seed-robust answer | `v1.0-deliverable1` | 🟢 Done, gate pending | [phase-5](phase-5-analysis-report.md) |
-| — | **GATE** | Deliverable 1 must have clear results before going further | | waiting: both teammates agree | |
+| 5 | Analysis & Deliverable 1 report | Solid, seed-robust answer | `v1.0-deliverable1` | ✅ Done | [phase-5](phase-5-analysis-report.md) |
+| — | **GATE** | Deliverable 1 must have clear results before going further | | ✅ Passed (2026-12-04) | |
 | 6 | Stretch: ACN-Data departure model | Realistic early-departure distribution | — | ✅ Done | [phase-6](phase-6-acn-data.md) |
 | 7 | Stretch: memory (PPO vs RecurrentPPO) | Does memory help infer hidden risk? | `v2.0-stretch` | 🟡 Started | [phase-7](phase-7-recurrent-ppo.md) |
 
