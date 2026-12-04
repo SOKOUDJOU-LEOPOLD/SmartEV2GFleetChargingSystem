@@ -27,3 +27,9 @@
 ## Optional later extensions
 - Constrained RL (Lagrangian PPO) instead of a fixed λ (Chen & Shi 2022)
 - Battery degradation in the reward
+
+## Follow-ups from Phases 5–6
+Open questions the Deliverable 1 and ACN results left (Phase 5 "decide next steps", [`reports/p6-acn-tradeoff/`](../../reports/p6-acn-tradeoff/README.md)):
+- [ ] **Why did the plug-in time observation hurt?** (−5.8 ± 2.9 score/day on ACN 1×, 0/10 seeds, same protection, 5 €/day more expensive; sweep `p6-acn-arrival`). Check before adding more inputs (e.g. memory): input scale after normalisation, the warm start never using the new input, slower learning with a larger observation
+- [ ] **Cautious warm-start teacher**: imitate a cautious rule instead of Optimum-announced, so PPO starts from AFAP-like protection (aim: reach AFAP-target's 4.9 % without the test-time layer)
+- [ ] **Train with the safety layer on** (the layer is test-time only so far, [`reports/p5-safety-layer/`](../../reports/p5-safety-layer/README.md)): does PPO learn to trade better when the layer guards the drivers?
