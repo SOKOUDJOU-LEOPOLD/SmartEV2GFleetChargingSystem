@@ -36,19 +36,20 @@ R_t = R_economic,t  −  λ_overload · max(0, P_total,t − P_max)²  −  λ_d
 
 ## 4. Phases at a glance
 
-| Phase | Name | Goal | Milestone tag | Detail |
-|---|---|---|---|---|
-| 0 | Repo foundation | Organized repo, env, rules, CI | — | [phase-0](phase-0-foundation.md) |
-| 1 | EV2Gym exploration & sanity PPO | Pipeline works end-to-end | `v0.1-pipeline` | [phase-1](phase-1-env-sanity-ppo.md) |
-| 2 | Reward + UnexpectedDepartureWrapper + Oracle | The core contribution, fully tested | `v0.2-wrapper` | [phase-2](phase-2-wrapper-reward.md) |
-| 3 | Training, logging & evaluation infrastructure | Every metric logged (CSV + wandb) | — | [phase-3](phase-3-train-eval-infra.md) |
-| 4 | Main experiments | Full grid: agents × λ × seeds × test worlds | — | [phase-4](phase-4-main-experiments.md) |
-| 5 | Analysis & Deliverable 1 report | Solid, seed-robust answer | `v1.0-deliverable1` | [phase-5](phase-5-analysis-report.md) |
-| — | **GATE** | Deliverable 1 must have clear results before going further | | |
-| 6 | Stretch: ACN-Data departure model | Realistic early-departure distribution | — | [phase-6](phase-6-acn-data.md) |
-| 7 | Stretch: memory (PPO vs RecurrentPPO) | Does memory help infer hidden risk? | `v2.0-stretch` | [phase-7](phase-7-recurrent-ppo.md) |
+| Phase | Name | Goal | Milestone tag | Status | Detail |
+|---|---|---|---|---|---|
+| 0 | Repo foundation | Organized repo, env, rules, CI | — | ✅ Done | [phase-0](phase-0-foundation.md) |
+| 1 | EV2Gym exploration & sanity PPO | Pipeline works end-to-end | `v0.1-pipeline` | ✅ Done | [phase-1](phase-1-env-sanity-ppo.md) |
+| 2 | Reward + UnexpectedDepartureWrapper + Oracle | The core contribution, fully tested | `v0.2-wrapper` | ✅ Done | [phase-2](phase-2-wrapper-reward.md) |
+| 3 | Training, logging & evaluation infrastructure | Every metric logged (CSV + wandb) | — | ✅ Done | [phase-3](phase-3-train-eval-infra.md) |
+| 4 | Main experiments | Full grid: agents × λ × seeds × test worlds | — | ✅ Done | [phase-4](phase-4-main-experiments.md) |
+| 5 | Analysis & Deliverable 1 report | Solid, seed-robust answer | `v1.0-deliverable1` | 🟢 Done, gate pending | [phase-5](phase-5-analysis-report.md) |
+| — | **GATE** | Deliverable 1 must have clear results before going further | | waiting: both teammates agree | |
+| 6 | Stretch: ACN-Data departure model | Realistic early-departure distribution | — | ✅ Done | [phase-6](phase-6-acn-data.md) |
+| 7 | Stretch: memory (PPO vs RecurrentPPO) | Does memory help infer hidden risk? | `v2.0-stretch` | 🟡 Started | [phase-7](phase-7-recurrent-ppo.md) |
 
 Supporting documents:
+- [Reports index](../../reports/README.md) — every committed result folder and the question it answers.
 - [Metrics & logging spec](METRICS_AND_LOGGING.md) — what every run must save (for the paper).
 - [RL concepts glossary](../concepts/RL_CONCEPTS.md) — plain-language explanations + references.
 - [Experiment log](../experiments/EXPERIMENT_LOG.md) — one line per run.
